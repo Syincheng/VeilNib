@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/redaction", "crates/document", "crates/app"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+license = "MIT"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+debug = 0

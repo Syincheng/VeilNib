@@ -1,0 +1,16 @@
+/target/
+/out/
+.DS_Store
+__pycache__/
+*.onnx
+*.onnx_data
+*.mlmodelc/
+*.dylib
+/.venv/
+/.ruff_cache/
+/.resources/
+*.app/
+*.dmg
+*.zip
+.env
+.env.*

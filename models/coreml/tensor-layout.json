@@ -1,0 +1,2510 @@
+{
+ "/inner/bert/embeddings/Constant_1_output_0": [
+  "graph",
+  107000,
+  8,
+  7,
+  [
+   1
+  ]
+ ],
+ "/inner/bert/embeddings/Constant_2_output_0": [
+  "graph",
+  107060,
+  8,
+  7,
+  [
+   1
+  ]
+ ],
+ "/inner/bert/embeddings/Constant_3_output_0": [
+  "graph",
+  107120,
+  8,
+  7,
+  [
+   1
+  ]
+ ],
+ "/inner/bert/embeddings/Constant_4_output_0": [
+  "graph",
+  107180,
+  8,
+  7,
+  [
+   1
+  ]
+ ],
+ "/inner/bert/embeddings/Constant_output_0": [
+  "graph",
+  106844,
+  8,
+  7,
+  []
+ ],
+ "Attention_0_qkv_bias": [
+  "data",
+  191488,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_0_qkv_weight_quantized": [
+  "data",
+  15882880,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_0_qkv_weight_scale": [
+  "graph",
+  112486,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_0_qkv_weight_zero_point": [
+  "graph",
+  117135,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_10_qkv_bias": [
+  "data",
+  237568,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_10_qkv_weight_quantized": [
+  "data",
+  33577600,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_10_qkv_weight_scale": [
+  "graph",
+  293036,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_10_qkv_weight_zero_point": [
+  "graph",
+  297686,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_11_qkv_bias": [
+  "data",
+  242176,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_11_qkv_weight_quantized": [
+  "data",
+  35347072,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_11_qkv_weight_scale": [
+  "graph",
+  311094,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_11_qkv_weight_zero_point": [
+  "graph",
+  315744,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_1_qkv_bias": [
+  "data",
+  196096,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_1_qkv_weight_quantized": [
+  "data",
+  17652352,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_1_qkv_weight_scale": [
+  "graph",
+  130541,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_1_qkv_weight_zero_point": [
+  "graph",
+  135190,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_2_qkv_bias": [
+  "data",
+  200704,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_2_qkv_weight_quantized": [
+  "data",
+  19421824,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_2_qkv_weight_scale": [
+  "graph",
+  148596,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_2_qkv_weight_zero_point": [
+  "graph",
+  153245,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_3_qkv_bias": [
+  "data",
+  205312,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_3_qkv_weight_quantized": [
+  "data",
+  21191296,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_3_qkv_weight_scale": [
+  "graph",
+  166651,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_3_qkv_weight_zero_point": [
+  "graph",
+  171300,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_4_qkv_bias": [
+  "data",
+  209920,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_4_qkv_weight_quantized": [
+  "data",
+  22960768,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_4_qkv_weight_scale": [
+  "graph",
+  184706,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_4_qkv_weight_zero_point": [
+  "graph",
+  189355,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_5_qkv_bias": [
+  "data",
+  214528,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_5_qkv_weight_quantized": [
+  "data",
+  24730240,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_5_qkv_weight_scale": [
+  "graph",
+  202761,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_5_qkv_weight_zero_point": [
+  "graph",
+  207410,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_6_qkv_bias": [
+  "data",
+  219136,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_6_qkv_weight_quantized": [
+  "data",
+  26499712,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_6_qkv_weight_scale": [
+  "graph",
+  220816,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_6_qkv_weight_zero_point": [
+  "graph",
+  225465,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_7_qkv_bias": [
+  "data",
+  223744,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_7_qkv_weight_quantized": [
+  "data",
+  28269184,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_7_qkv_weight_scale": [
+  "graph",
+  238871,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_7_qkv_weight_zero_point": [
+  "graph",
+  243520,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_8_qkv_bias": [
+  "data",
+  228352,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_8_qkv_weight_quantized": [
+  "data",
+  30038656,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_8_qkv_weight_scale": [
+  "graph",
+  256926,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_8_qkv_weight_zero_point": [
+  "graph",
+  261575,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "Attention_9_qkv_bias": [
+  "data",
+  232960,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_9_qkv_weight_quantized": [
+  "data",
+  31808128,
+  442368,
+  3,
+  [
+   384,
+   1152
+  ]
+ ],
+ "Attention_9_qkv_weight_scale": [
+  "graph",
+  274981,
+  4608,
+  1,
+  [
+   1152
+  ]
+ ],
+ "Attention_9_qkv_weight_zero_point": [
+  "graph",
+  279630,
+  1152,
+  3,
+  [
+   1152
+  ]
+ ],
+ "inner.bert.embeddings.LayerNorm.bias": [
+  "data",
+  1536,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.LayerNorm.weight": [
+  "data",
+  0,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.position_embeddings.weight_quantized": [
+  "data",
+  322048,
+  196608,
+  2,
+  [
+   512,
+   384
+  ]
+ ],
+ "inner.bert.embeddings.position_embeddings.weight_scale": [
+  "data",
+  320512,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.position_embeddings.weight_zero_point": [
+  "graph",
+  109788,
+  384,
+  2,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.token_type_embeddings.weight_quantized": [
+  "graph",
+  110984,
+  768,
+  2,
+  [
+   2,
+   384
+  ]
+ ],
+ "inner.bert.embeddings.token_type_embeddings.weight_scale": [
+  "data",
+  518656,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.token_type_embeddings.weight_zero_point": [
+  "graph",
+  110525,
+  384,
+  2,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.word_embeddings.weight_quantized": [
+  "data",
+  521728,
+  15361152,
+  2,
+  [
+   40003,
+   384
+  ]
+ ],
+ "inner.bert.embeddings.word_embeddings.weight_scale": [
+  "data",
+  520192,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.embeddings.word_embeddings.weight_zero_point": [
+  "graph",
+  111949,
+  384,
+  2,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.0.attention.output.LayerNorm.bias": [
+  "data",
+  6144,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.0.attention.output.LayerNorm.weight": [
+  "data",
+  4608,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.0.attention.output.dense.bias": [
+  "data",
+  3072,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.0.intermediate.dense.bias": [
+  "data",
+  7680,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.0.output.LayerNorm.bias": [
+  "data",
+  16896,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.0.output.LayerNorm.weight": [
+  "data",
+  15360,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.0.output.dense.bias": [
+  "data",
+  13824,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.1.attention.output.LayerNorm.bias": [
+  "data",
+  21504,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.1.attention.output.LayerNorm.weight": [
+  "data",
+  19968,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.1.attention.output.dense.bias": [
+  "data",
+  18432,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.1.intermediate.dense.bias": [
+  "data",
+  23040,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.1.output.LayerNorm.bias": [
+  "data",
+  32256,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.1.output.LayerNorm.weight": [
+  "data",
+  30720,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.1.output.dense.bias": [
+  "data",
+  29184,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.10.attention.output.LayerNorm.bias": [
+  "data",
+  159744,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.10.attention.output.LayerNorm.weight": [
+  "data",
+  158208,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.10.attention.output.dense.bias": [
+  "data",
+  156672,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.10.intermediate.dense.bias": [
+  "data",
+  161280,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.10.output.LayerNorm.bias": [
+  "data",
+  170496,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.10.output.LayerNorm.weight": [
+  "data",
+  168960,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.10.output.dense.bias": [
+  "data",
+  167424,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.11.attention.output.LayerNorm.bias": [
+  "data",
+  175104,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.11.attention.output.LayerNorm.weight": [
+  "data",
+  173568,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.11.attention.output.dense.bias": [
+  "data",
+  172032,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.11.intermediate.dense.bias": [
+  "data",
+  176640,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.11.output.LayerNorm.bias": [
+  "data",
+  185856,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.11.output.LayerNorm.weight": [
+  "data",
+  184320,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.11.output.dense.bias": [
+  "data",
+  182784,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.2.attention.output.LayerNorm.bias": [
+  "data",
+  36864,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.2.attention.output.LayerNorm.weight": [
+  "data",
+  35328,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.2.attention.output.dense.bias": [
+  "data",
+  33792,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.2.intermediate.dense.bias": [
+  "data",
+  38400,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.2.output.LayerNorm.bias": [
+  "data",
+  47616,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.2.output.LayerNorm.weight": [
+  "data",
+  46080,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.2.output.dense.bias": [
+  "data",
+  44544,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.3.attention.output.LayerNorm.bias": [
+  "data",
+  52224,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.3.attention.output.LayerNorm.weight": [
+  "data",
+  50688,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.3.attention.output.dense.bias": [
+  "data",
+  49152,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.3.intermediate.dense.bias": [
+  "data",
+  53760,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.3.output.LayerNorm.bias": [
+  "data",
+  62976,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.3.output.LayerNorm.weight": [
+  "data",
+  61440,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.3.output.dense.bias": [
+  "data",
+  59904,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.4.attention.output.LayerNorm.bias": [
+  "data",
+  67584,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.4.attention.output.LayerNorm.weight": [
+  "data",
+  66048,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.4.attention.output.dense.bias": [
+  "data",
+  64512,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.4.intermediate.dense.bias": [
+  "data",
+  69120,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.4.output.LayerNorm.bias": [
+  "data",
+  78336,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.4.output.LayerNorm.weight": [
+  "data",
+  76800,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.4.output.dense.bias": [
+  "data",
+  75264,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.5.attention.output.LayerNorm.bias": [
+  "data",
+  82944,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.5.attention.output.LayerNorm.weight": [
+  "data",
+  81408,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.5.attention.output.dense.bias": [
+  "data",
+  79872,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.5.intermediate.dense.bias": [
+  "data",
+  84480,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.5.output.LayerNorm.bias": [
+  "data",
+  93696,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.5.output.LayerNorm.weight": [
+  "data",
+  92160,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.5.output.dense.bias": [
+  "data",
+  90624,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.6.attention.output.LayerNorm.bias": [
+  "data",
+  98304,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.6.attention.output.LayerNorm.weight": [
+  "data",
+  96768,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.6.attention.output.dense.bias": [
+  "data",
+  95232,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.6.intermediate.dense.bias": [
+  "data",
+  99840,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.6.output.LayerNorm.bias": [
+  "data",
+  109056,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.6.output.LayerNorm.weight": [
+  "data",
+  107520,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.6.output.dense.bias": [
+  "data",
+  105984,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.7.attention.output.LayerNorm.bias": [
+  "data",
+  113664,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.7.attention.output.LayerNorm.weight": [
+  "data",
+  112128,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.7.attention.output.dense.bias": [
+  "data",
+  110592,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.7.intermediate.dense.bias": [
+  "data",
+  115200,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.7.output.LayerNorm.bias": [
+  "data",
+  124416,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.7.output.LayerNorm.weight": [
+  "data",
+  122880,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.7.output.dense.bias": [
+  "data",
+  121344,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.8.attention.output.LayerNorm.bias": [
+  "data",
+  129024,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.8.attention.output.LayerNorm.weight": [
+  "data",
+  127488,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.8.attention.output.dense.bias": [
+  "data",
+  125952,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.8.intermediate.dense.bias": [
+  "data",
+  130560,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.8.output.LayerNorm.bias": [
+  "data",
+  139776,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.8.output.LayerNorm.weight": [
+  "data",
+  138240,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.8.output.dense.bias": [
+  "data",
+  136704,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.9.attention.output.LayerNorm.bias": [
+  "data",
+  144384,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.9.attention.output.LayerNorm.weight": [
+  "data",
+  142848,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.9.attention.output.dense.bias": [
+  "data",
+  141312,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.9.intermediate.dense.bias": [
+  "data",
+  145920,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "inner.bert.encoder.layer.9.output.LayerNorm.bias": [
+  "data",
+  155136,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.9.output.LayerNorm.weight": [
+  "data",
+  153600,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.bert.encoder.layer.9.output.dense.bias": [
+  "data",
+  152064,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "inner.classifier.bias": [
+  "graph",
+  106712,
+  84,
+  1,
+  [
+   21
+  ]
+ ],
+ "onnx::MatMul_1299_quantized": [
+  "data",
+  16325248,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1299_scale": [
+  "graph",
+  118451,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1299_zero_point": [
+  "graph",
+  120023,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1300_quantized": [
+  "data",
+  16472704,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1300_scale": [
+  "graph",
+  120561,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1300_zero_point": [
+  "graph",
+  126741,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1301_quantized": [
+  "data",
+  17062528,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1301_scale": [
+  "graph",
+  128431,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1301_zero_point": [
+  "graph",
+  130003,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1315_quantized": [
+  "data",
+  18094720,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1315_scale": [
+  "graph",
+  136506,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1315_zero_point": [
+  "graph",
+  138078,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1316_quantized": [
+  "data",
+  18242176,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1316_scale": [
+  "graph",
+  138616,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1316_zero_point": [
+  "graph",
+  144796,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1317_quantized": [
+  "data",
+  18832000,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1317_scale": [
+  "graph",
+  146486,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1317_zero_point": [
+  "graph",
+  148058,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1331_quantized": [
+  "data",
+  19864192,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1331_scale": [
+  "graph",
+  154561,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1331_zero_point": [
+  "graph",
+  156133,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1332_quantized": [
+  "data",
+  20011648,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1332_scale": [
+  "graph",
+  156671,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1332_zero_point": [
+  "graph",
+  162851,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1333_quantized": [
+  "data",
+  20601472,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1333_scale": [
+  "graph",
+  164541,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1333_zero_point": [
+  "graph",
+  166113,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1347_quantized": [
+  "data",
+  21633664,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1347_scale": [
+  "graph",
+  172616,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1347_zero_point": [
+  "graph",
+  174188,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1348_quantized": [
+  "data",
+  21781120,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1348_scale": [
+  "graph",
+  174726,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1348_zero_point": [
+  "graph",
+  180906,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1349_quantized": [
+  "data",
+  22370944,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1349_scale": [
+  "graph",
+  182596,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1349_zero_point": [
+  "graph",
+  184168,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1363_quantized": [
+  "data",
+  23403136,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1363_scale": [
+  "graph",
+  190671,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1363_zero_point": [
+  "graph",
+  192243,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1364_quantized": [
+  "data",
+  23550592,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1364_scale": [
+  "graph",
+  192781,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1364_zero_point": [
+  "graph",
+  198961,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1365_quantized": [
+  "data",
+  24140416,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1365_scale": [
+  "graph",
+  200651,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1365_zero_point": [
+  "graph",
+  202223,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1379_quantized": [
+  "data",
+  25172608,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1379_scale": [
+  "graph",
+  208726,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1379_zero_point": [
+  "graph",
+  210298,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1380_quantized": [
+  "data",
+  25320064,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1380_scale": [
+  "graph",
+  210836,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1380_zero_point": [
+  "graph",
+  217016,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1381_quantized": [
+  "data",
+  25909888,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1381_scale": [
+  "graph",
+  218706,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1381_zero_point": [
+  "graph",
+  220278,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1395_quantized": [
+  "data",
+  26942080,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1395_scale": [
+  "graph",
+  226781,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1395_zero_point": [
+  "graph",
+  228353,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1396_quantized": [
+  "data",
+  27089536,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1396_scale": [
+  "graph",
+  228891,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1396_zero_point": [
+  "graph",
+  235071,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1397_quantized": [
+  "data",
+  27679360,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1397_scale": [
+  "graph",
+  236761,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1397_zero_point": [
+  "graph",
+  238333,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1411_quantized": [
+  "data",
+  28711552,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1411_scale": [
+  "graph",
+  244836,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1411_zero_point": [
+  "graph",
+  246408,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1412_quantized": [
+  "data",
+  28859008,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1412_scale": [
+  "graph",
+  246946,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1412_zero_point": [
+  "graph",
+  253126,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1413_quantized": [
+  "data",
+  29448832,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1413_scale": [
+  "graph",
+  254816,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1413_zero_point": [
+  "graph",
+  256388,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1427_quantized": [
+  "data",
+  30481024,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1427_scale": [
+  "graph",
+  262891,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1427_zero_point": [
+  "graph",
+  264463,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1428_quantized": [
+  "data",
+  30628480,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1428_scale": [
+  "graph",
+  265001,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1428_zero_point": [
+  "graph",
+  271181,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1429_quantized": [
+  "data",
+  31218304,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1429_scale": [
+  "graph",
+  272871,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1429_zero_point": [
+  "graph",
+  274443,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1443_quantized": [
+  "data",
+  32250496,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1443_scale": [
+  "graph",
+  280946,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1443_zero_point": [
+  "graph",
+  282518,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1444_quantized": [
+  "data",
+  32397952,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1444_scale": [
+  "graph",
+  283056,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1444_zero_point": [
+  "graph",
+  289236,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1445_quantized": [
+  "data",
+  32987776,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1445_scale": [
+  "graph",
+  290926,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1445_zero_point": [
+  "graph",
+  292498,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1459_quantized": [
+  "data",
+  34019968,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1459_scale": [
+  "graph",
+  299004,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1459_zero_point": [
+  "graph",
+  300576,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1460_quantized": [
+  "data",
+  34167424,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1460_scale": [
+  "graph",
+  301114,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1460_zero_point": [
+  "graph",
+  307294,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1461_quantized": [
+  "data",
+  34757248,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1461_scale": [
+  "graph",
+  308984,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1461_zero_point": [
+  "graph",
+  310556,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1475_quantized": [
+  "data",
+  35789440,
+  147456,
+  3,
+  [
+   384,
+   384
+  ]
+ ],
+ "onnx::MatMul_1475_scale": [
+  "graph",
+  317062,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1475_zero_point": [
+  "graph",
+  318634,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1476_quantized": [
+  "data",
+  35936896,
+  589824,
+  3,
+  [
+   384,
+   1536
+  ]
+ ],
+ "onnx::MatMul_1476_scale": [
+  "graph",
+  319172,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1476_zero_point": [
+  "graph",
+  325352,
+  1536,
+  3,
+  [
+   1536
+  ]
+ ],
+ "onnx::MatMul_1477_quantized": [
+  "data",
+  36526720,
+  589824,
+  3,
+  [
+   1536,
+   384
+  ]
+ ],
+ "onnx::MatMul_1477_scale": [
+  "graph",
+  327042,
+  1536,
+  1,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1477_zero_point": [
+  "graph",
+  328614,
+  384,
+  3,
+  [
+   384
+  ]
+ ],
+ "onnx::MatMul_1478_quantized": [
+  "data",
+  37116544,
+  8064,
+  3,
+  [
+   384,
+   21
+  ]
+ ],
+ "onnx::MatMul_1478_scale": [
+  "graph",
+  329149,
+  84,
+  1,
+  [
+   21
+  ]
+ ],
+ "onnx::MatMul_1478_zero_point": [
+  "graph",
+  329266,
+  21,
+  3,
+  [
+   21
+  ]
+ ],
+ "onnx::Slice_206": [
+  "data",
+  187392,
+  4096,
+  7,
+  [
+   1,
+   512
+  ]
+ ],
+ "r15_smooth_inv_s_0": [
+  "data",
+  246784,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_1": [
+  "data",
+  252928,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_10": [
+  "data",
+  308224,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_11": [
+  "data",
+  314368,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_2": [
+  "data",
+  259072,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_3": [
+  "data",
+  265216,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_4": [
+  "data",
+  271360,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_5": [
+  "data",
+  277504,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_6": [
+  "data",
+  283648,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_7": [
+  "data",
+  289792,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_8": [
+  "data",
+  295936,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ],
+ "r15_smooth_inv_s_9": [
+  "data",
+  302080,
+  6144,
+  1,
+  [
+   1536
+  ]
+ ]
+}

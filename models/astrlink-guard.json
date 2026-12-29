@@ -1,0 +1,23 @@
+{
+  "repo": "QuantumNous/astrlink-guard",
+  "revision": "7216b6a3b897ef903d4b1ba367ae6fb95b0fa5e4",
+  "version": "0.1.3",
+  "variant": "int8",
+  "license": "Apache-2.0",
+  "files": [
+    ["model_int8.onnx", 330781, "0a070d3113615e33ba3b84d6bd486f663a377c04c4b056e7381732179f51832a"],
+    ["model_int8.onnx_data", 37124608, "0ba34216ceead01e0ae2dfd8e46d52b67e7aee80b04f722d9b758613a91c0067"],
+    ["tokenizer.json", 1502881, "0cf3b235ef125658015a6c8026a5fe6f28088bf825101a990ec18a10200feef4"]
+  ],
+  "labels": ["O","B-email","I-email","B-phone","I-phone","B-account","I-account","B-payment_card","I-payment_card","B-ip_address","I-ip_address","B-url","I-url","B-common_secret","I-common_secret","B-private_address","I-private_address","B-private_date","I-private_date","B-private_person","I-private_person"],
+  "min_score": 0.8,
+  "window": 512,
+  "overlap": 128,
+  "runtime": {
+    "version": "1.32.0",
+    "license": "MIT",
+    "archive": "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-osx-arm64-1.32.0.tgz",
+    "archive_sha256": "8ddca23f532b9d4fbb279ba9b08dab6c0ac94fdc9aec2eb44a1db7049216c043",
+    "library_sha256": "51c5a25a3dfafd74f62f403e6e0dc7881d97c0e627c703a4d9548c5677abc8fd"
+  }
+}

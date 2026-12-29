@@ -1,0 +1,71 @@
+{
+  "SPDX-CC0-1.0.txt": {
+    "packages": [],
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/CC0-1.0.txt"
+  },
+  "SPDX-MIT.txt": {
+    "packages": [],
+    "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+    "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/MIT.txt"
+  },
+  "blade-graphics-0.7.1.txt": {
+    "packages": [
+      "blade-graphics-0.7.1"
+    ],
+    "sha256": "8e9e23a134d00ae1760811ca60482b2e98b2db9154ffda66e58791796aa24ca1",
+    "url": "https://raw.githubusercontent.com/kvark/blade/88b6c64cd7a32dd933acc4e5266808a07143ce84/LICENSE"
+  },
+  "blade-macros-0.3.0.txt": {
+    "packages": [
+      "blade-macros-0.3.0"
+    ],
+    "sha256": "8e9e23a134d00ae1760811ca60482b2e98b2db9154ffda66e58791796aa24ca1",
+    "url": "https://raw.githubusercontent.com/kvark/blade/875b9c87e15e83ed48414c094f9a2b3fb189925d/LICENSE"
+  },
+  "blade-util-0.3.0.txt": {
+    "packages": [
+      "blade-util-0.3.0"
+    ],
+    "sha256": "8e9e23a134d00ae1760811ca60482b2e98b2db9154ffda66e58791796aa24ca1",
+    "url": "https://raw.githubusercontent.com/kvark/blade/23e378613440513e1045f4e0f7c5979e67645d3b/LICENSE"
+  },
+  "malloc_buf-0.0.6.txt": {
+    "packages": [
+      "malloc_buf-0.0.6"
+    ],
+    "sha256": "aced7b57e474a63edb5a724954222bf7659c01ceef0e648a03af799582991db7",
+    "url": "https://raw.githubusercontent.com/SSheldon/malloc_buf/master/LICENSE"
+  },
+  "objc2-LICENSE.md": {
+    "packages": [
+      "block2-0.6.2",
+      "objc2-0.6.5",
+      "objc2-encode-4.1.0",
+      "objc2-foundation-0.3.2"
+    ],
+    "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54",
+    "url": "https://raw.githubusercontent.com/madsmtm/objc2/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md"
+  },
+  "taffy-0.9.0.txt": {
+    "packages": [
+      "taffy-0.9.0"
+    ],
+    "sha256": "a7083ef3dd41a65eeb2162c2c091b0082e2724fb4c6ed029b363c7840d244ecd",
+    "url": "https://raw.githubusercontent.com/DioxusLabs/taffy/599b1b7d7410d97e13bafc4c01fbe6d7a9cf060a/LICENSE.md"
+  },
+  "tree-sitter-0.25.10.txt": {
+    "packages": [
+      "tree-sitter-0.25.10"
+    ],
+    "sha256": "5f9cf9fb6acb1972b35ae29119ce563bb60ec097656bc4b69b9bac2d04c7a147",
+    "url": "https://raw.githubusercontent.com/tree-sitter/tree-sitter/da6fe9beb4f7f67beb75914ca8e0d48ae48d6406/LICENSE"
+  },
+  "tree-sitter-json-0.24.8.txt": {
+    "packages": [
+      "tree-sitter-json-0.24.8"
+    ],
+    "sha256": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+    "url": "https://raw.githubusercontent.com/tree-sitter/tree-sitter-json/ee35a6ebefcef0c5c416c0d1ccec7370cfca5a24/LICENSE"
+  }
+}

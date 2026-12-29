@@ -1,0 +1,36 @@
+[package]
+name = "veilnib"
+version = "0.1.2"
+default-run = "veilnib"
+autobins = false
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "veilnib"
+path = "src/studio.rs"
+
+[dependencies]
+privacy-document = { path = "../document" }
+libc = "0.2"
+security-framework = "=3.7.0"
+aho-corasick = "1"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+tempfile = "3"
+sha2 = "0.10"
+zeroize = "1"
+reqwest = { package = "zed-reqwest", version = "=0.12.15-zed", default-features = false, features = ["blocking", "rustls-tls-native-roots"] }
+privacy-redaction = { path = "../redaction" }
+gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
+gpui-component = "=0.5.1"
+# Keep character counts in the same rope as the editor, without copying the
+# whole document on every compositor tick.
+ropey = { version = "=2.0.0-beta.1", features = ["metric_chars"] }
+objc2 = "=0.6.5"
+objc2-foundation = "=0.3.2"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSPasteboard", "NSApplication", "NSWindow", "NSResponder", "NSView", "NSTextInputContext", "NSEvent", "NSGraphicsContext", "NSAppearance", "objc2-core-graphics"] }
+objc2-core-graphics = "=0.3.2"
+serde_json = "1"
