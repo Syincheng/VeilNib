@@ -3,6 +3,7 @@ mod artwork;
 mod book;
 mod clipboard;
 mod frame;
+mod history;
 mod icons;
 mod magpie;
 mod models;
@@ -14,6 +15,9 @@ mod settings;
 mod stage;
 mod style;
 mod text;
+mod text_file;
+mod text_format;
+mod workbench;
 
 use gpui::{
     App, Application, Bounds, Context, Entity, FocusHandle, KeyBinding, Menu, MenuItem,
@@ -23,6 +27,7 @@ use gpui::{
 use gpui_component::{
     Root,
     input::{self, InputState},
+    resizable::ResizableState,
 };
 use models::Locations;
 use runtime::{Job, Processor};
@@ -35,6 +40,7 @@ enum Page {
     Text,
     Image,
     Pdf,
+    History,
     Models,
     Rules,
     Preferences,
@@ -45,10 +51,22 @@ impl Page {
             Self::Pdf => ("PDF 脱敏", "pdf"),
             Self::Image => ("图片脱敏", "image"),
             Self::Text => ("文本脱敏", "text"),
+            Self::History => ("脱敏历史", "list"),
             Self::Models => ("模型管理", "cpu"),
             Self::Rules => ("脱敏规则", "tune"),
             Self::Preferences => ("设置", "gear"),
         }
+    }
+    fn material_name(self) -> Option<&'static str> {
+        match self {
+            Self::Text => Some("文本"),
+            Self::Image => Some("图片"),
+            Self::Pdf => Some("PDF"),
+            _ => None,
+        }
+    }
+    fn is_workbench(self) -> bool {
+        self.material_name().is_some()
     }
 }
 
@@ -63,9 +81,7 @@ actions!(
         ClearSession,
         CancelTask,
         ToggleSidebar,
-        TextPage,
-        ImagePage,
-        PdfPage,
+        WorkbenchPage,
         OpenFile,
         ConfirmPage
     ]
@@ -73,6 +89,9 @@ actions!(
 
 struct Studio {
     page: Page,
+    material: Page,
+    material_name: Option<String>,
+    import_dialog: bool,
     focus: FocusHandle,
     prefs: Preferences,
     paths: Locations,
@@ -81,6 +100,8 @@ struct Studio {
     notice: Option<(String, bool)>,
     board: clipboard::Board,
     text: text::Desk,
+    text_details_split: Entity<ResizableState>,
+    history: history::History,
     image: pictures::Picture,
     pdf: book::Book,
     words: Entity<InputState>,
@@ -103,6 +124,10 @@ impl Studio {
             ..Default::default()
         };
         let text = text::Desk::new("", window, cx);
+        let (history, warning) = match history::History::load(&paths.data) {
+            Ok(history) => (history, warning),
+            Err(error) => (history::History::default(), warning.or(Some(error))),
+        };
         let words = options::editor("机构：青山示例团队", window, cx);
         let patterns = options::editor("业务编号：ABC-[0-9]{6}", window, cx);
         let test = options::editor("输入一段文字，在本机验证上述规则…", window, cx);
@@ -122,6 +147,9 @@ impl Studio {
         });
         Self {
             page: Page::Text,
+            material: Page::Text,
+            material_name: None,
+            import_dialog: false,
             focus: cx.focus_handle(),
             prefs,
             paths,
@@ -130,6 +158,8 @@ impl Studio {
             notice: warning.map(|v| (v.into(), true)),
             board: clipboard::Board::new(),
             text,
+            text_details_split: cx.new(|_| ResizableState::default()),
+            history,
             words,
             patterns,
             test,
@@ -149,6 +179,7 @@ impl Studio {
         if page == Page::Text && self.text.editing {
             self.text.editor.update(cx, |e, cx| e.focus(window, cx));
         }
+        self.try_auto_text(window, cx);
         cx.notify()
     }
     fn fail(&mut self, msg: impl Into<String>, cx: &mut Context<Self>) {
@@ -171,6 +202,7 @@ impl Studio {
         }
         self.processor.magpie = None;
         self.text.invalidate();
+        self.schedule_text(false, w.window_handle(), cx);
         self.image.stage.release(w);
         self.pdf.invalidate(w);
         self.trial = None;
@@ -224,7 +256,11 @@ impl Studio {
     fn clear_memory(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.image.clear(w);
         self.pdf.clear(w);
-        self.text = text::Desk::new("", w, cx);
+        self.material = Page::Text;
+        if self.page.is_workbench() {
+            self.page = Page::Text;
+        }
+        self.set_input("".into(), w, cx);
         let fresh = Processor {
             environment: std::mem::take(&mut self.processor.environment),
             cpu_only: self.prefs.cpu_only,
@@ -254,10 +290,10 @@ impl Studio {
         match self.page {
             Page::Pdf => self.retry_pdf(window, cx),
             Page::Image => self.retry_image(window, cx),
-            Page::Text => self.recognize(window, cx),
+            Page::Text => self.recognize(true, window, cx),
             Page::Rules => self.rules_action(true, window, cx),
             Page::Models => self.reload(window, cx),
-            Page::Preferences => (),
+            Page::History | Page::Preferences => (),
         }
     }
     fn export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -296,12 +332,10 @@ fn main() {
                 KeyBinding::new("cmd-shift-s", Export, None),
                 KeyBinding::new("cmd-shift-backspace", ClearSession, None),
                 KeyBinding::new("cmd-.", CancelTask, None),
-                KeyBinding::new("cmd-1", TextPage, None),
+                KeyBinding::new("cmd-1", WorkbenchPage, None),
                 KeyBinding::new("cmd-ctrl-s", ToggleSidebar, None),
-                KeyBinding::new("cmd-2", ImagePage, None),
-                KeyBinding::new("cmd-3", PdfPage, None),
-                KeyBinding::new("cmd-o", OpenFile, Some("Artwork")),
-                KeyBinding::new("cmd-v", input::Paste, Some("Artwork")),
+                KeyBinding::new("cmd-o", OpenFile, None),
+                KeyBinding::new("cmd-v", input::Paste, None),
                 KeyBinding::new("cmd-z", input::Undo, Some("Artwork")),
                 KeyBinding::new("cmd-shift-z", input::Redo, Some("Artwork")),
                 KeyBinding::new("cmd-shift-enter", ConfirmPage, Some("Artwork")),
@@ -318,14 +352,12 @@ fn main() {
                 Menu {
                     name: "工作台".into(),
                     items: vec![
-                        MenuItem::action("文本脱敏", TextPage),
-                        MenuItem::action("图片脱敏", ImagePage),
-                        MenuItem::action("PDF 脱敏", PdfPage),
+                        MenuItem::action("脱敏工作台", WorkbenchPage),
                         MenuItem::action("打开文件…", OpenFile),
                         MenuItem::action("确认复核", ConfirmPage),
                         MenuItem::action("切换侧边栏", ToggleSidebar),
                         MenuItem::separator(),
-                        MenuItem::action("开始处理", Run),
+                        MenuItem::action("重新处理", Run),
                         MenuItem::action("取消任务", CancelTask),
                         MenuItem::action("复制脱敏结果", CopyResult),
                         MenuItem::action("导出副本…", Export),

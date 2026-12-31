@@ -1,6 +1,7 @@
 //! OpenAI Privacy Filter uses a byte-level tokenizer and 33 BIOES labels.
 //! Keep the typed path separate from Guard's WordPiece + BIO decoder.
 use crate::{
+    model::ModelDetection,
     weights::{self, Package},
     windows, *,
 };
@@ -196,15 +197,8 @@ fn decode(text: &str, offsets: &[(usize, usize)], votes: &[Row]) -> Result<Vec<S
     Ok(spans)
 }
 
-impl RedactionEngine for PrivacyFilter {
-    fn detect_with(&mut self, text: &str, observe: &mut Observer<'_>) -> Result<Detection> {
-        if text.len() > MAX_BYTES {
-            return Err(EngineError::TextLimit);
-        }
-        if !observe(Progress::Rules) {
-            return Err(EngineError::Cancelled);
-        }
-        let mut candidates = self.rules.detect(text)?;
+impl PrivacyFilter {
+    fn segment(&mut self, text: &str, observe: &mut Observer<'_>) -> Result<ModelDetection> {
         if !observe(Progress::Tokenizing) {
             return Err(EngineError::Cancelled);
         }
@@ -282,10 +276,27 @@ impl RedactionEngine for PrivacyFilter {
             return Err(EngineError::WindowGap);
         }
         stats.covered_tokens = ids.len();
+        Ok(ModelDetection {
+            spans: decode(text, offsets, &votes)?,
+            stats,
+            below: vec![],
+        })
+    }
+}
+
+impl RedactionEngine for PrivacyFilter {
+    fn detect_with(&mut self, text: &str, observe: &mut Observer<'_>) -> Result<Detection> {
+        if !observe(Progress::Rules) {
+            return Err(EngineError::Cancelled);
+        }
+        let mut candidates = self.rules.detect(text)?;
+        let found = model::detect(text, observe, |part, _, observe| {
+            self.segment(part, observe)
+        })?;
         if !observe(Progress::Fusion) {
             return Err(EngineError::Cancelled);
         }
-        candidates.extend(decode(text, offsets, &votes)?);
+        candidates.extend(found.spans);
         candidates.retain(|s| !self.disabled.contains(&s.kind));
         let regions = fuse(text, &candidates)?;
         if !observe(Progress::Complete) {
@@ -295,7 +306,7 @@ impl RedactionEngine for PrivacyFilter {
             mode: DetectionMode::PrivacyFilter,
             candidates,
             regions,
-            model: Some(stats),
+            model: Some(found.stats),
             below_threshold: vec![],
         })
     }

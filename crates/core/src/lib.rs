@@ -4,7 +4,7 @@ use thiserror::Error;
 
 pub mod storage;
 
-pub const MAX_BYTES: usize = 1 << 20;
+pub const MAX_BYTES: usize = 1_000_000_000;
 pub const MAX_TOKENS: usize = 1 << 17;
 pub const MAX_CANDIDATES: usize = 1 << 16;
 

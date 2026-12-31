@@ -35,7 +35,7 @@ impl Leaf {
     }
 }
 type Display = Arc<RenderImage>;
-fn pdf_error(e: anyhow::Error) -> Message {
+pub(super) fn pdf_error(e: anyhow::Error) -> Message {
     match e.to_string().as_str() {
         "FILE_LIMIT" => "无法打开文件，请选择不超过 64 MiB 的 PDF",
         "PDF_LOCKED" => "无法处理加密或受密码保护的 PDF",
@@ -150,45 +150,14 @@ impl Book {
 }
 
 impl Studio {
-    pub fn open_pdf(&mut self, path: PathBuf, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() {
-            return;
-        }
-        if self.pdf.has_progress() {
-            self.prompt(
-                "打开另一个 PDF？",
-                "当前文档的手动调整和逐页复核状态将被移除。",
-                "打开",
-                w,
-                cx,
-                move |s, w, cx| s.read_pdf(Some(path), w, cx),
-            )
-        } else {
-            self.read_pdf(Some(path), w, cx)
-        }
-    }
-    pub fn read_pdf(&mut self, file: Option<PathBuf>, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() {
-            return;
-        }
-        let dpi = self.prefs.quality.dpi();
-        let current = if file.is_none() {
-            self.pdf.source.clone()
-        } else {
-            None
-        };
-        self.pdf.clear(w);
+    pub(super) fn read_pdf(&mut self, source: Arc<Source>, w: &mut Window, cx: &mut Context<Self>) {
+        self.pdf.invalidate(w);
+        self.pdf.source = Some(source.clone());
         self.task(
             "正在逐页识别",
             w,
             cx,
             move |processor, paths, job| {
-                let source = match current {
-                    Some(src) => src,
-                    None => Arc::new(
-                        Source::load(&file.ok_or("请先打开 PDF")?, dpi).map_err(pdf_error)?,
-                    ),
-                };
                 let reader = source.reader().map_err(pdf_error)?;
                 let total = source.count();
                 job.update(0, total);
@@ -211,14 +180,15 @@ impl Studio {
                     job.update(i + 1, total);
                 }
                 job.check()?;
-                Ok((source, leaves, first))
+                Ok((leaves, first))
             },
             |s, result, w, cx| match result {
-                Ok((src, leaves, preview)) => {
+                Ok((leaves, preview)) => {
                     let failed = leaves.iter().filter(|l| l.error.is_some()).count();
-                    s.pdf.source = Some(src);
+                    let pages = leaves.len();
                     s.pdf.leaves = leaves;
                     s.pdf.activate(0, preview, w);
+                    s.record_history(crate::history::Summary::Pdf { pages, failed }, None, cx);
                     if failed > 0 {
                         s.fail(format!("有 {failed} 页未能完成识别，修复前无法导出"), cx)
                     }
@@ -281,12 +251,12 @@ impl Studio {
         if self.busy() {
             return;
         }
-        if self.pdf.source.is_none() {
+        let Some(source) = self.pdf.source.clone() else {
             self.choose_file(w, cx);
             return;
-        }
+        };
         if self.pdf.leaves.is_empty() {
-            self.read_pdf(None, w, cx);
+            self.read_pdf(source, w, cx);
             return;
         }
         if self

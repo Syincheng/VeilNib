@@ -8,9 +8,8 @@ use crate::{
     style::{Palette, row},
 };
 use gpui::{
-    Context, CursorStyle, Div, ExternalPaths, FontWeight, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ScrollWheelEvent, Window, div, prelude::*, px,
-    uniform_list,
+    Context, Div, FontWeight, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ScrollWheelEvent, Window, div, prelude::*, px, uniform_list,
 };
 use gpui_component::Disableable;
 use std::ops::Range;
@@ -92,8 +91,8 @@ impl Studio {
             "h" => Edit::Pan,
             "b" => Edit::Draw,
             "0" => Edit::Fit,
-            "=" | "+" => Edit::Zoom(1.25),
-            "-" => Edit::Zoom(0.8),
+            "=" | "+" => Edit::Zoom(1.25, None),
+            "-" => Edit::Zoom(0.8, None),
             "o" => Edit::Compare,
             _ => return,
         };
@@ -120,27 +119,15 @@ impl Studio {
     pub fn art_tools(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let busy = self.busy();
         let present = self.image.source.is_some();
-        let open = tool(p, cx, "art-open", "folder", "打开图片")
-            .tooltip("打开本机文件  ⌘O")
-            .disabled(busy)
-            .on_click(cx.listener(|s, _, w, cx| s.choose_file(w, cx)));
-        let paste = tool(p, cx, "art-paste", "paste", "粘贴")
-            .tooltip("从剪贴板导入  ⌘V")
-            .disabled(busy)
-            .on_click(cx.listener(|s, _, w, cx| s.paste_image(w, cx)));
         let retry = tool(p, cx, "art-retry", "reset", "重新识别")
             .disabled(busy || !present)
             .on_click(cx.listener(|s, _, w, cx| s.perform(w, cx)));
         let save = primary(p, cx, "save-art", "export", "导出副本")
             .disabled(busy || !self.image.ready())
             .on_click(cx.listener(|s, _, w, cx| s.export(w, cx)));
-        row()
-            .gap(px(5.))
-            .child(open)
-            .child(self.control(paste))
-            .when(present, |el| {
-                el.child(self.control(retry)).child(self.control(save))
-            })
+        row().gap(px(5.)).when(present, |el| {
+            el.child(self.control(retry)).child(self.control(save))
+        })
     }
     fn empty_art(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         if self.page == Page::Pdf {
@@ -259,8 +246,8 @@ impl Studio {
             .child(button(
                 "zoom-out",
                 "minus",
-                "缩小  −",
-                Edit::Zoom(0.8),
+                "缩小  − · ⌘ + 滚轮",
+                Edit::Zoom(0.8, None),
                 false,
                 true,
             ))
@@ -268,8 +255,8 @@ impl Studio {
             .child(button(
                 "zoom-in",
                 "add",
-                "放大  +",
-                Edit::Zoom(1.25),
+                "放大  + · ⌘ + 滚轮",
+                Edit::Zoom(1.25, None),
                 false,
                 true,
             ))
@@ -461,15 +448,6 @@ impl Studio {
     }
     fn workspace(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let stage = self.stage();
-        let cursor = if stage.pan {
-            if stage.dirty() {
-                CursorStyle::ClosedHand
-            } else {
-                CursorStyle::OpenHand
-            }
-        } else {
-            CursorStyle::Crosshair
-        };
         let viewport = div()
             .id("canvas-drag")
             .flex_1()
@@ -477,7 +455,7 @@ impl Studio {
             .relative()
             .overflow_hidden()
             .bg(p.canvas)
-            .cursor(cursor)
+            .cursor(stage.cursor())
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|s, e: &MouseDownEvent, w, cx| {
@@ -507,16 +485,16 @@ impl Studio {
             .on_scroll_wheel(cx.listener(|s, e: &ScrollWheelEvent, _, cx| {
                 let d = e.delta.pixel_delta(px(18.));
                 if e.modifiers.platform {
-                    s.edit_stage(
-                        Edit::Zoom((f32::from(d.y) * 0.004).clamp(-0.4, 0.4).exp()),
-                        cx,
-                    )
+                    if d.y != px(0.) {
+                        let factor = (f32::from(d.y) * 0.004).clamp(-0.4, 0.4).exp();
+                        s.edit_stage(Edit::Zoom(factor, Some(e.position)), cx);
+                    }
                 } else {
                     s.stage_mut().scroll(d);
                     cx.notify()
                 }
             }))
-            .child(stage.canvas());
+            .child(stage.canvas(!self.busy()));
         div()
             .flex()
             .flex_col()
@@ -538,14 +516,6 @@ impl Studio {
         } else {
             body = body.child(self.empty_art(p, cx))
         }
-        div().size_full().child(
-            div()
-                .id("document-drop")
-                .size_full()
-                .on_drop(cx.listener(|s, files: &ExternalPaths, w, cx| {
-                    s.accept_paths(files.paths(), w, cx)
-                }))
-                .child(body),
-        )
+        body
     }
 }

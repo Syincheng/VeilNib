@@ -1,6 +1,7 @@
 //! A shared image/PDF viewport. Only this module converts screen coordinates into pixels.
 use gpui::{
-    Bounds, Pixels, Point, RenderImage, UniformListScrollHandle, Window, fill, point, px, rgb, size,
+    Bounds, CursorStyle, HitboxBehavior, Pixels, Point, RenderImage, UniformListScrollHandle,
+    Window, fill, point, px, rgb, size,
 };
 use privacy_document::{Frame, PageReview, Rect, RgbImage, RgbaImage, imageops};
 use std::{cell::Cell, rc::Rc, sync::Arc};
@@ -24,6 +25,8 @@ pub fn texture(image: &RgbImage, limit: u32) -> Arc<RenderImage> {
 }
 
 type XY = [f32; 2];
+const VIEWPORT_PADDING: f32 = 22.;
+
 fn pair(p: Point<Pixels>) -> XY {
     [p.x.into(), p.y.into()]
 }
@@ -36,23 +39,36 @@ pub struct Viewport {
     pub origin: XY,
     pub extent: XY,
 
+    area: Bounds<Pixels>,
     shift: XY,
     pub scale: f32,
 }
 impl Viewport {
-    fn project(bounds: Bounds<Pixels>, dim: (u32, u32), zoom: f32, shift: XY) -> Self {
-        let [x, y] = pair(bounds.origin);
-        let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-        let scale =
-            (((w - 44.).max(1.) / dim.0 as f32).min((h - 44.).max(1.) / dim.1 as f32)) * zoom;
+    fn project(
+        area: Bounds<Pixels>,
+        dim: (u32, u32),
+        zoom: f32,
+        shift: XY,
+        zoom_shift: XY,
+    ) -> Self {
+        let [x, y] = pair(area.origin);
+        let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+        let padding = 2. * VIEWPORT_PADDING;
+        let scale = (((w - padding).max(1.) / dim.0 as f32)
+            .min((h - padding).max(1.) / dim.1 as f32))
+            * zoom;
         let extent = [scale * dim.0 as f32, scale * dim.1 as f32];
-        let restrict = |v: f32, content: f32, available: f32| {
-            let max = ((content - available) * 0.5 + 22.).max(0.);
-            v.clamp(-max, max)
+        let restrict = |shift: f32, zoom_shift: f32, content: f32, available: f32| {
+            let max = ((content - available) * 0.5 + VIEWPORT_PADDING).max(0.);
+            // Allow the displacement needed to follow the pointer while keeping artwork visible.
+            let visible = content.min(available).min(VIEWPORT_PADDING);
+            let limit = ((content + available) * 0.5 - visible).max(max);
+            let zoom_shift = zoom_shift.clamp(-limit, limit);
+            shift.clamp((-max).min(zoom_shift), max.max(zoom_shift))
         };
         let shift = [
-            restrict(shift[0], extent[0], w),
-            restrict(shift[1], extent[1], h),
+            restrict(shift[0], zoom_shift[0], extent[0], w),
+            restrict(shift[1], zoom_shift[1], extent[1], h),
         ];
         Self {
             origin: [
@@ -60,6 +76,7 @@ impl Viewport {
                 y + (h - extent[1]) / 2. + shift[1],
             ],
             extent,
+            area,
             shift,
             scale,
         }
@@ -85,13 +102,48 @@ impl Viewport {
             ],
         )
     }
+    fn handles(&self, r: Rect) -> [ResizeHandle; 4] {
+        use CursorStyle::{ResizeUpLeftDownRight, ResizeUpRightDownLeft};
+        [
+            (r.x0, r.y0, r.x1, r.y1, ResizeUpLeftDownRight),
+            (r.x1, r.y1, r.x0, r.y0, ResizeUpLeftDownRight),
+            (r.x0, r.y1, r.x1, r.y0, ResizeUpRightDownLeft),
+            (r.x1, r.y0, r.x0, r.y1, ResizeUpRightDownLeft),
+        ]
+        .map(|(x, y, opposite_x, opposite_y, cursor)| ResizeHandle {
+            center: self.screen(x, y),
+            anchor: [opposite_x as f32, opposite_y as f32],
+            cursor,
+        })
+    }
+}
+
+struct ResizeHandle {
+    center: XY,
+    anchor: XY,
+    cursor: CursorStyle,
+}
+impl ResizeHandle {
+    fn hit_bounds(&self) -> Bounds<Pixels> {
+        let [x, y] = self.center;
+        bounds([x - 8., y - 8.], [16.; 2])
+    }
 }
 #[derive(Clone, Copy)]
 enum Tool {
-    Pan { offset: XY },
+    Pan {
+        offset: XY,
+    },
     Sketch,
-    Move { rect: Rect, index: usize },
-    Resize { anchor: XY, index: usize },
+    Move {
+        rect: Rect,
+        index: usize,
+    },
+    Resize {
+        anchor: XY,
+        index: usize,
+        cursor: CursorStyle,
+    },
 }
 #[derive(Clone, Copy)]
 struct Drag {
@@ -111,6 +163,7 @@ pub struct Stage {
     pub list: UniformListScrollHandle,
     zoom: f32,
     shift: XY,
+    zoom_shift: XY,
     drag: Option<Drag>,
 }
 impl Default for Stage {
@@ -126,6 +179,7 @@ impl Default for Stage {
             list: Default::default(),
             zoom: 1.,
             shift: [0., 0.],
+            zoom_shift: [0., 0.],
             drag: None,
         }
     }
@@ -137,7 +191,7 @@ pub enum Edit {
     Delete,
     Move(i32, i32),
     Fit,
-    Zoom(f32),
+    Zoom(f32, Option<Point<Pixels>>),
     Pan,
     Draw,
     Compare,
@@ -180,6 +234,14 @@ impl Stage {
     pub fn dirty(&self) -> bool {
         self.drag.is_some()
     }
+    pub fn cursor(&self) -> CursorStyle {
+        match self.drag.map(|drag| drag.tool) {
+            Some(Tool::Resize { cursor, .. }) => cursor,
+            Some(Tool::Pan { .. }) => CursorStyle::ClosedHand,
+            _ if self.pan => CursorStyle::OpenHand,
+            _ => CursorStyle::Crosshair,
+        }
+    }
     pub fn select(&mut self, index: usize) {
         let Some(p) = self.page.as_ref() else { return };
         let Some(mark) = p.marks().get(index) else {
@@ -216,14 +278,32 @@ impl Stage {
                     let _ = page.adjust(i, rect);
                 }
             }
-            Edit::Zoom(factor) => {
+            Edit::Zoom(factor, anchor) => {
                 let next = (self.zoom * factor).clamp(0.5, 12.);
-                self.shift = self.viewport.get().shift.map(|v| v * next / self.zoom);
+                let view = self.viewport.get();
+                if next == self.zoom || view.scale <= 0. {
+                    return;
+                }
+                let area = view.area;
+                let current =
+                    Viewport::project(area, page.size(), self.zoom, self.shift, self.zoom_shift);
+                let ratio = next / self.zoom;
+                let [x, y] = anchor.map_or([0., 0.], |point| pair(point - area.center()));
+                self.shift = [
+                    x + (current.shift[0] - x) * ratio,
+                    y + (current.shift[1] - y) * ratio,
+                ];
+                self.zoom_shift = if anchor.is_some() {
+                    self.shift
+                } else {
+                    self.zoom_shift.map(|v| v * ratio)
+                };
                 self.zoom = next;
             }
             Edit::Fit => {
                 self.zoom = 1.;
-                self.shift = [0., 0.]
+                self.shift = [0., 0.];
+                self.zoom_shift = [0., 0.]
             }
             Edit::Pan => self.pan = true,
             Edit::Draw => self.pan = false,
@@ -259,25 +339,17 @@ impl Stage {
             if !force_new {
                 if let Some(i) = self.selected
                     && let Some(m) = p.marks().get(i)
+                    && let Some(handle) = v
+                        .handles(m.rect)
+                        .into_iter()
+                        .find(|handle| handle.hit_bounds().contains(&at))
                 {
-                    let r = m.rect;
-                    for (a, b, c, d) in [
-                        (r.x0, r.y0, r.x1, r.y1),
-                        (r.x1, r.y1, r.x0, r.y0),
-                        (r.x0, r.y1, r.x1, r.y0),
-                        (r.x1, r.y0, r.x0, r.y1),
-                    ] {
-                        if (a as f32 - x).abs() * v.scale <= 8.
-                            && (b as f32 - y).abs() * v.scale <= 8.
-                        {
-                            hit = Some(i);
-                            tool = Tool::Resize {
-                                index: i,
-                                anchor: [c as f32, d as f32],
-                            };
-                            break;
-                        }
-                    }
+                    hit = Some(i);
+                    tool = Tool::Resize {
+                        index: i,
+                        anchor: handle.anchor,
+                        cursor: handle.cursor,
+                    };
                 }
                 if hit.is_none()
                     && x >= 0.
@@ -384,7 +456,7 @@ impl Stage {
         }
     }
 
-    pub fn canvas(&self) -> impl gpui::IntoElement + use<> {
+    pub fn canvas(&self, editing_enabled: bool) -> impl gpui::IntoElement + use<> {
         use gpui::{Styled, canvas};
         let (dim, mut rects) = self
             .page
@@ -415,12 +487,26 @@ impl Stage {
         let frame = self.preview.clone();
         let pos = self.viewport.clone();
         let displayed = self.displayed.clone();
-        let (zoom, offset, original) = (self.zoom, self.shift, self.original);
+        let (zoom, offset, zoom_shift, original) =
+            (self.zoom, self.shift, self.zoom_shift, self.original);
+        let selected_rect = selected.and_then(|i| rects.get(i).copied());
+        let can_resize = editing_enabled && !self.pan && !self.dirty();
         canvas(
-            |_, _, _| (),
-            move |area, _, w, _| {
+            move |area, w, _| {
+                let v = Viewport::project(area, dim, zoom, offset, zoom_shift);
+                let handles = selected_rect
+                    .filter(|_| can_resize && !w.modifiers().shift)
+                    .map(|r| {
+                        v.handles(r).map(|handle| {
+                            let hitbox =
+                                w.insert_hitbox(handle.hit_bounds(), HitboxBehavior::Normal);
+                            (hitbox, handle.cursor)
+                        })
+                    });
+                (v, handles)
+            },
+            move |_, (v, handles), w, _| {
                 let Some(image) = frame else { return };
-                let v = Viewport::project(area, dim, zoom, offset);
                 pos.set(v);
                 let base = bounds(v.origin, v.extent);
                 let shown = w
@@ -430,29 +516,32 @@ impl Stage {
                 if !shown {
                     return;
                 }
+                if let Some(handles) = handles {
+                    // The first handle also wins when overlapping hit areas are clicked.
+                    for (hitbox, cursor) in handles.into_iter().rev() {
+                        w.set_cursor_style(cursor, &hitbox);
+                    }
+                }
                 if !original {
                     for r in &rects {
                         w.paint_quad(fill(v.rect(*r), rgb(0x19232c)))
                     }
                 }
-                let Some(i) = selected else { return };
-                let Some(r) = rects.get(i) else { return };
+                let Some(r) = selected_rect else { return };
                 let tint = rgb(0x37b197);
                 w.paint_quad(
-                    fill(v.rect(*r), gpui::transparent_black())
+                    fill(v.rect(r), gpui::transparent_black())
                         .border_widths(px(2.))
                         .border_color(tint),
                 );
-                for x in [r.x0, r.x1] {
-                    for y in [r.y0, r.y1] {
-                        let [x, y] = v.screen(x, y);
-                        w.paint_quad(
-                            fill(bounds([x - 4., y - 4.], [8.; 2]), rgb(0xffffff))
-                                .border_widths(px(1.5))
-                                .border_color(tint)
-                                .corner_radii(px(2.)),
-                        );
-                    }
+                for handle in v.handles(r) {
+                    let [x, y] = handle.center;
+                    w.paint_quad(
+                        fill(bounds([x - 4., y - 4.], [8.; 2]), rgb(0xffffff))
+                            .border_widths(px(1.5))
+                            .border_color(tint)
+                            .corner_radii(px(2.)),
+                    );
                 }
             },
         )

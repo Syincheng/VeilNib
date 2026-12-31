@@ -1,7 +1,7 @@
 //! Keep application preferences separate from documents and session-only rules.
 use gpui::{App, Window};
 use gpui_component::{Theme, ThemeMode};
-use privacy_redaction::{RuleConfig, Rules, SensitiveKind as Kind, Style};
+use privacy_redaction::{MAX_BYTES, RuleConfig, Rules, SensitiveKind as Kind, Style};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -76,6 +76,36 @@ impl Quality {
         }
     }
 }
+#[derive(Serialize, Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+pub enum TextLimit {
+    OneMiB,
+    #[default]
+    OneGb,
+}
+impl TextLimit {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::OneMiB => "1 MiB",
+            Self::OneGb => "1 GB",
+        }
+    }
+    pub fn bytes(self) -> usize {
+        match self {
+            Self::OneMiB => 1 << 20,
+            Self::OneGb => MAX_BYTES,
+        }
+    }
+    pub fn check(self, bytes: usize) -> Outcome<()> {
+        if bytes > self.bytes() {
+            return Err(match self {
+                Self::OneMiB => "文本超过 1 MiB，可在「设置」中将文本大小上限调为 1 GB",
+                Self::OneGb => "文本超过 1 GB，请分段后再试",
+            });
+        }
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub struct Preferences {
@@ -83,6 +113,7 @@ pub struct Preferences {
     pub format: Format,
     pub quality: Quality,
     pub disabled: BTreeSet<Kind>,
+    pub text_limit: TextLimit,
     pub large_text: bool,
     pub use_jpeg: bool,
     pub cpu_only: bool,
@@ -141,20 +172,24 @@ impl Preferences {
     }
     pub fn save(&self, dir: &Path) -> Outcome<()> {
         const ERROR: &str = "设置写入失败，本次更改只在当前窗口生效";
-        private_dir(dir)?;
         let body = toml::to_string(self).map_err(|_| ERROR)?;
-        let prefix = format!(".settings-v1-{}-", std::process::id());
-        let mut f = tempfile::Builder::new()
-            .prefix(&prefix)
-            .rand_bytes(16)
-            .tempfile_in(dir)
-            .map_err(|_| ERROR)?;
-        f.write_all(body.as_bytes())
-            .and_then(|_| f.as_file().sync_all())
-            .map_err(|_| ERROR)?;
-        f.persist(dir.join("preferences.toml")).map_err(|_| ERROR)?;
-        Ok(())
+        write_private(dir, "preferences.toml", body.as_bytes(), ERROR)
     }
+}
+
+pub(super) fn write_private(dir: &Path, name: &str, bytes: &[u8], error: Message) -> Outcome<()> {
+    private_dir(dir)?;
+    let prefix = format!(".settings-v1-{}-", std::process::id());
+    let mut f = tempfile::Builder::new()
+        .prefix(&prefix)
+        .rand_bytes(16)
+        .tempfile_in(dir)
+        .map_err(|_| error)?;
+    f.write_all(bytes)
+        .and_then(|_| f.as_file().sync_all())
+        .map_err(|_| error)?;
+    f.persist(dir.join(name)).map_err(|_| error)?;
+    Ok(())
 }
 
 /// One line per entry. A label is optional. A tab allows a literal colon in a term.

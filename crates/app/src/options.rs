@@ -4,7 +4,7 @@ use super::{
     icons::glyph,
     models::{Manifest, Package},
     runtime::Mode,
-    settings::{self, Appearance, Quality, TYPES},
+    settings::{self, Appearance, Quality, TYPES, TextLimit},
     style::{Palette, row},
 };
 use gpui::{Context, Div, Entity, FontWeight, PathPromptOptions, Window, div, prelude::*, px};
@@ -522,6 +522,20 @@ impl Studio {
                     })),
             );
         }
+        let mut text_limit = p.track();
+        for (id, limit) in [
+            ("text-limit-mib", TextLimit::OneMiB),
+            ("text-limit-gb", TextLimit::OneGb),
+        ] {
+            text_limit = text_limit.child(
+                choice(p, cx, id, limit.label(), self.prefs.text_limit == limit)
+                    .disabled(self.busy())
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        s.prefs.text_limit = limit;
+                        s.persist(cx)
+                    })),
+            );
+        }
         let large = self.prefs.large_text;
         let jpeg = self.prefs.use_jpeg;
         let body = sheet(p)
@@ -549,6 +563,16 @@ impl Studio {
                                 )),
                         )),
                 ),
+            )
+            .child(
+                group()
+                    .child(heading("文本处理"))
+                    .child(box_group(p).child(setting(
+                        p,
+                        "文本大小上限",
+                        "按 UTF-8 字节计算，修改后立即生效",
+                        text_limit,
+                    ))),
             )
             .child(
                 group().child(heading("导出默认值")).child(
@@ -585,7 +609,7 @@ impl Studio {
                     .child(heading("快捷键"))
                     .child(box_group(p).child(setting(
                         p,
-                        "开始处理   ⌘↩",
+                        "重新识别   ⌘↩",
                         "复制结果   ⇧⌘C      导出副本   ⇧⌘S",
                         label(p, "取消任务   ⌘."),
                     ))),

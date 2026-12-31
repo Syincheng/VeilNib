@@ -1,27 +1,31 @@
 //! A change to the editor invalidates all derived values. Review positions are
 //! original UTF-8 byte ranges. Only the editor adapter crosses UTF-16 coordinates.
 use super::{
-    Studio,
-    frame::{choice, label, primary, tool},
+    Page, Studio,
+    frame::{choice, label, tool},
+    history::Summary,
     icons::glyph,
     runtime::{Mode, failure},
     settings::{Format, Outcome, Preferences, home},
     style::{Palette, row},
+    text_format::TextFormat,
 };
 use gpui::{
-    Context, Div, Entity, EntityInputHandler, FontWeight, HighlightStyle, InteractiveText,
-    ListAlignment, ListState, ScrollStrategy, StyledText, UniformListScrollHandle, Window, div,
-    list, prelude::*, px, uniform_list,
+    AnyElement, AnyWindowHandle, ClickEvent, Context, Div, Entity, EntityInputHandler, FontWeight,
+    HighlightStyle, ListAlignment, ListOffset, ListState, Pixels, ScrollStrategy, SharedString,
+    StyledText, Task, UniformListScrollHandle, Window, div, list, prelude::*, px, uniform_list,
 };
 use gpui_component::{
     Disableable,
     input::{Input, InputEvent, InputState, RopeExt},
-    resizable::{h_resizable, resizable_panel},
+    resizable::{h_resizable, resizable_panel, v_resizable},
 };
 use privacy_redaction::{
-    Decision, DetectionSource as Source, MAX_BYTES, ReviewSession, SensitiveKind as Kind,
+    Decision, DetectionSource as Source, ReviewSession, SensitiveKind as Kind,
 };
-use std::ops::Range;
+use ropey::{LineType, Rope};
+use std::{ops::Range, time::Duration};
+use unicode_segmentation::UnicodeSegmentation;
 
 pub(super) const EXAMPLE: &str = concat!(
     "来访预约确认\n\n您好，以下为本次来访登记信息。\n\n",
@@ -41,9 +45,13 @@ pub struct Desk {
     pub revealed: bool,
     pub revision: u64,
     running: bool,
+    auto_timer: Option<Task<()>>,
+    auto_ready: Option<bool>,
+    pub(super) history_index: Option<usize>,
     selected: Option<usize>,
     details: bool,
     manual_kind: Kind,
+    pub(super) file_format: Option<TextFormat>,
     hits: UniformListScrollHandle,
     original: ListState,
     result: ListState,
@@ -56,11 +64,27 @@ struct Mark {
     suggested: bool,
     output: Range<usize>,
 }
+impl Mark {
+    fn range(&self, output: bool) -> &Range<usize> {
+        if output {
+            &self.output
+        } else {
+            &self.decision.range
+        }
+    }
+}
+
+struct Block {
+    bytes: Range<usize>,
+    line: usize,
+}
+
 pub struct Review {
     pub session: ReviewSession<'static>,
+    original_text: Rope,
     marks: Vec<Mark>,
-    left: Vec<Range<usize>>,
-    right: Vec<Range<usize>>,
+    left: Vec<Block>,
+    right: Vec<Block>,
     style: Format,
     pending: usize,
 }
@@ -73,21 +97,96 @@ enum Change {
 
 // Bound the paragraph layout that GPUI needs to shape for very long inputs.
 // Very long physical lines may wrap to a new visual block. No source bytes change.
-fn blocks(text: &str) -> Vec<Range<usize>> {
+fn blocks(text: &str) -> Vec<Block> {
     let mut parts = Vec::new();
     let mut start = 0;
+    let mut line = 1;
     for (pos, c) in text.char_indices() {
         if c == '\n' || pos - start >= 1024 {
             let end = pos + if c == '\n' { 1 } else { 0 };
-            parts.push(start..end);
+            parts.push(Block {
+                bytes: start..end,
+                line,
+            });
             start = end;
+            line += usize::from(c == '\n');
         }
     }
-    if start < text.len() {
-        parts.push(start..text.len())
+    if !text.is_empty() {
+        parts.push(Block {
+            bytes: start..text.len(),
+            line,
+        });
     }
     parts
 }
+
+fn block_at(blocks: &[Block], offset: usize) -> usize {
+    blocks
+        .partition_point(|b| b.bytes.start <= offset)
+        .saturating_sub(1)
+}
+fn hit_position(text: &Rope, range: &Range<usize>) -> (String, String) {
+    let position = |byte| {
+        let line = text.byte_to_line_idx(byte, LineType::LF);
+        let start = text.line_to_byte_idx(line, LineType::LF);
+        let column = text.byte_to_char_idx(byte) - text.byte_to_char_idx(start) + 1;
+        let newline = matches!(text.get_char(byte), Ok('\r' | '\n'));
+        (line + 1, column, newline)
+    };
+    let last_byte = text.char_to_byte_idx(text.byte_to_char_idx(range.end) - 1);
+    let (first_line, first_column, first_newline) = position(range.start);
+    let (last_line, last_column, last_newline) = position(last_byte);
+    let lines = if first_line == last_line {
+        format!("第 {first_line} 行")
+    } else {
+        format!("第 {first_line}–{last_line} 行")
+    };
+    let endpoint = |column, newline| {
+        if newline {
+            "行末换行".to_owned()
+        } else {
+            format!("第 {column} 字")
+        }
+    };
+    let columns = match (first_line == last_line, first_newline, last_newline) {
+        (true, true, true) => "行末换行".to_owned(),
+        (true, false, false) if first_column != last_column => {
+            format!("第 {first_column}–{last_column} 字")
+        }
+        (true, false, false) => endpoint(first_column, false),
+        _ => format!(
+            "{} → {}",
+            endpoint(first_column, first_newline),
+            endpoint(last_column, last_newline),
+        ),
+    };
+    (lines, columns)
+}
+
+fn hit_table_row(cells: [AnyElement; 7]) -> Div {
+    let widths = [
+        Some(42.),
+        Some(100.),
+        Some(112.),
+        Some(108.),
+        None,
+        Some(62.),
+        Some(65.),
+    ];
+    row()
+        .w_full()
+        .px(px(18.))
+        .gap(px(12.))
+        .children(cells.into_iter().zip(widths).map(|(cell, width)| {
+            let container = div().min_w_0().child(cell);
+            match width {
+                Some(width) => container.w(px(width)).flex_shrink_0(),
+                None => container.flex_1(),
+            }
+        }))
+}
+
 fn source_label(source: Source) -> &'static str {
     match source {
         Source::Magpie => "Magpie",
@@ -101,7 +200,69 @@ fn source_label(source: Source) -> &'static str {
     }
 }
 impl Review {
-    fn new(session: ReviewSession<'static>, style: Format) -> Outcome<Self> {
+    fn blocks(&self, output: bool) -> &[Block] {
+        if output { &self.right } else { &self.left }
+    }
+
+    fn body(&self, output: bool) -> &str {
+        if output {
+            self.session.output().unwrap_or("")
+        } else {
+            self.session.original()
+        }
+    }
+
+    fn mark_index(&self, output: bool, offset: usize) -> usize {
+        self.marks
+            .partition_point(|m| m.range(output).end <= offset)
+    }
+
+    fn corresponding_offset(&self, output: bool, offset: usize) -> usize {
+        let i = self.mark_index(output, offset);
+        if let Some(mark) = self.marks.get(i)
+            && mark.active
+            && mark.range(output).contains(&offset)
+        {
+            return mark.range(!output).start;
+        }
+        match i.checked_sub(1).and_then(|i| self.marks.get(i)) {
+            Some(mark) => mark.range(!output).end + (offset - mark.range(output).end),
+            None => offset,
+        }
+    }
+
+    fn word_to_mark(
+        &self,
+        output: bool,
+        i: usize,
+        offset: usize,
+        block: Range<usize>,
+    ) -> Option<Range<usize>> {
+        let start = i.checked_sub(1).map_or(block.start, |i| {
+            self.marks[i].range(output).end.max(block.start)
+        });
+        let end = self
+            .marks
+            .get(i)
+            .map_or(block.end, |mark| mark.range(output).start.min(block.end));
+        self.body(output)
+            .get(start..end)?
+            .unicode_word_indices()
+            .find_map(|(local, word)| {
+                let word_start = start + local;
+                if (word_start..word_start + word.len()).contains(&offset) {
+                    let source = if output {
+                        self.corresponding_offset(true, word_start)
+                    } else {
+                        word_start
+                    };
+                    return Some(source..source + word.len());
+                }
+                None
+            })
+    }
+
+    fn new(session: ReviewSession<'static>, original_text: Rope, style: Format) -> Outcome<Self> {
         let report = session.report();
         let marks = session
             .decisions()
@@ -128,6 +289,7 @@ impl Review {
         let left = blocks(session.original());
         let mut review = Self {
             session,
+            original_text,
             marks,
             left,
             right: Vec::new(),
@@ -288,16 +450,17 @@ impl Review {
 }
 
 impl Desk {
-    pub fn new(value: &str, w: &mut Window, cx: &mut Context<Studio>) -> Self {
+    pub fn new(value: impl Into<SharedString>, w: &mut Window, cx: &mut Context<Studio>) -> Self {
         let editor = cx.new(|cx| {
             InputState::new(w, cx)
                 .multi_line(true)
                 .soft_wrap(true)
                 .searchable(true)
-                .placeholder("在此输入或粘贴需要脱敏的文本…")
-                .default_value(value.to_owned())
+                .placeholder("输入文本，或拖入文本、图片、PDF…")
+                .default_value(value)
         });
-        cx.subscribe(&editor, |s, editor, event: &InputEvent, cx| {
+        let window = w.window_handle();
+        cx.subscribe(&editor, move |s, editor, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) && editor == s.text.editor {
                 let running = s.text.running;
                 s.text.invalidate();
@@ -305,6 +468,7 @@ impl Desk {
                     s.cancel()
                 }
                 s.notice = None;
+                s.schedule_text(false, window, cx);
                 cx.notify();
             }
         })
@@ -316,9 +480,13 @@ impl Desk {
             revealed: false,
             revision: 0,
             running: false,
+            auto_timer: None,
+            auto_ready: None,
+            history_index: None,
             selected: None,
             details: true,
             manual_kind: Kind::Custom,
+            file_format: None,
             hits: UniformListScrollHandle::default(),
             original: ListState::new(0, ListAlignment::Top, px(180.)),
             result: ListState::new(0, ListAlignment::Top, px(180.)),
@@ -326,10 +494,15 @@ impl Desk {
     }
     pub fn invalidate(&mut self) {
         self.revision = self.revision.wrapping_add(1);
+        self.cancel_auto();
         self.review = None;
         self.selected = None;
         self.editing = true;
         self.revealed = false;
+    }
+    pub(super) fn cancel_auto(&mut self) {
+        self.auto_timer = None;
+        self.auto_ready = None;
     }
     fn accept(&mut self, review: Review) {
         self.revision = self.revision.wrapping_add(1);
@@ -367,9 +540,9 @@ impl Desk {
             }
             return "点击高亮内容可定位明细，请在复制或导出前复核".into();
         }
-        "会话仅保留在内存中，单次最多 1 MiB".into()
+        format!("会话仅保留在内存中，文本上限 {}", prefs.text_limit.label())
     }
-    fn select(&mut self, i: usize) {
+    fn select(&mut self, i: usize, clicked_result: Option<bool>) {
         let Some(mark) = self.review.as_ref().and_then(|r| r.marks.get(i)) else {
             return;
         };
@@ -377,29 +550,105 @@ impl Desk {
         self.selected = Some(i);
         self.manual_kind = mark.decision.kind;
         self.hits.scroll_to_item(i, ScrollStrategy::Center);
-        self.original.scroll_to_reveal_item(
-            r.left
-                .partition_point(|v| v.end <= mark.decision.range.start),
-        );
-        if !self.revealed {
+        if clicked_result != Some(false) {
+            self.original
+                .scroll_to_reveal_item(block_at(&r.left, mark.decision.range.start));
+        }
+        if clicked_result != Some(true) {
+            let offset = if self.revealed {
+                mark.decision.range.start
+            } else {
+                mark.output.start
+            };
             self.result
-                .scroll_to_reveal_item(r.right.partition_point(|v| v.end <= mark.output.start))
+                .scroll_to_reveal_item(block_at(r.blocks(!self.revealed), offset));
+        }
+    }
+
+    fn sync_preview(&self, from_result: bool) {
+        let Some(review) = &self.review else { return };
+        if self.editing {
+            return;
+        }
+        let (from, to) = if from_result {
+            (&self.result, &self.original)
+        } else {
+            (&self.original, &self.result)
+        };
+        let from_output = from_result && !self.revealed;
+        let Some(block) = review
+            .blocks(from_output)
+            .get(from.logical_scroll_top().item_ix)
+        else {
+            return;
+        };
+        let offset = if self.revealed {
+            block.bytes.start
+        } else {
+            review.corresponding_offset(from_output, block.bytes.start)
+        };
+        let i = block_at(review.blocks(!from_result && !self.revealed), offset);
+        if to.logical_scroll_top().item_ix != i {
+            to.scroll_to(ListOffset {
+                item_ix: i,
+                offset_in_item: px(0.),
+            });
         }
     }
 }
 
 impl Studio {
-    pub fn recognize(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn schedule_text(
+        &mut self,
+        show_review: bool,
+        window: AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) {
+        self.text.cancel_auto();
+        if self.text.editor.read(cx).text().len() == 0 {
+            self.text.history_index = None;
+            return;
+        }
+        let revision = self.text.revision;
+        let debounce = cx.background_executor().timer(Duration::from_millis(500));
+        self.text.auto_timer = Some(cx.spawn(async move |studio, cx| {
+            debounce.await;
+            let _ = window.update(cx, |_, w, cx| {
+                let _ = studio.update(cx, |s, cx| {
+                    if s.text.revision == revision {
+                        s.text.auto_ready = Some(show_review);
+                        s.try_auto_text(w, cx);
+                    }
+                });
+            });
+        }));
+    }
+
+    pub(super) fn try_auto_text(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.page == Page::Text
+            && !self.busy()
+            && !self.import_dialog
+            && let Some(show_review) = self.text.auto_ready.take()
+        {
+            self.recognize(show_review, w, cx);
+        }
+    }
+
+    pub fn recognize(&mut self, show_review: bool, w: &mut Window, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
-        if self.text.editor.read(cx).text().len() > MAX_BYTES {
-            self.fail("文本超过 1 MiB，请分段后再试", cx);
+        if self
+            .text
+            .editor
+            .update(cx, |e, cx| e.marked_text_range(w, cx).is_some())
+        {
+            self.schedule_text(show_review, w.window_handle(), cx);
             return;
         }
-        let value = self.text.editor.read(cx).value();
-        if value.trim().is_empty() {
-            self.fail("请先输入文本", cx);
+        let input = self.text.editor.read(cx).text().clone();
+        if let Err(message) = self.prefs.text_limit.check(input.len()) {
+            self.fail(message, cx);
             return;
         }
         self.text.invalidate();
@@ -411,13 +660,17 @@ impl Studio {
             w,
             cx,
             move |processor, paths, job| {
+                job.check()?;
+                let value = input.to_string();
+                if value.trim().is_empty() {
+                    return Ok(None);
+                }
                 let report = processor.detect(paths, &value, job)?;
                 job.check()?;
-                let session =
-                    ReviewSession::from_owned(value.to_string(), report).map_err(failure)?;
-                let review = Review::new(session, style)?;
+                let session = ReviewSession::from_owned(value, report).map_err(failure)?;
+                let review = Review::new(session, input, style)?;
                 job.check()?;
-                Ok(review)
+                Ok(Some(review))
             },
             move |s, result, window, cx| {
                 s.text.running = false;
@@ -425,13 +678,20 @@ impl Studio {
                     return;
                 }
                 match result {
-                    Ok(r) if s.text.editor.read(cx).text() == r.session.original() => {
+                    Ok(Some(r)) if s.text.editor.read(cx).text() == r.session.original() => {
+                        let summary = Summary::Text {
+                            marks: r.marks.len(),
+                        };
+                        let index = s.record_history(summary, s.text.history_index, cx);
+                        s.text.history_index = Some(index);
                         s.text.accept(r);
-                        if s.page == super::Page::Text {
+                        s.text.editing = !show_review;
+                        if show_review && s.page == Page::Text {
                             s.focus.focus(window)
                         }
                     }
-                    Ok(_) => s.text.invalidate(),
+                    Ok(Some(_)) => s.text.invalidate(),
+                    Ok(None) => {}
                     Err(m) => s.fail(m, cx),
                 }
             },
@@ -474,7 +734,7 @@ impl Studio {
                         match selection {
                             Ok(i) => {
                                 if let Some(i) = i.or(s.text.selected) {
-                                    s.text.select(i)
+                                    s.text.select(i, None)
                                 }
                             }
                             Err(m) => s.fail(m, cx),
@@ -537,6 +797,49 @@ impl Studio {
             Change::Add(range, kind)
         };
         self.change(change, w, cx)
+    }
+    fn click_preview(
+        &mut self,
+        right: bool,
+        block_index: usize,
+        local: usize,
+        double: bool,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy() {
+            return;
+        }
+        let Some(review) = &self.text.review else {
+            return;
+        };
+        let output = right && !self.text.revealed;
+        let Some(block) = review.blocks(output).get(block_index) else {
+            return;
+        };
+        let offset = block.bytes.start + local;
+        if !block.bytes.contains(&offset) {
+            return;
+        }
+        let i = review.mark_index(output, offset);
+        if review
+            .marks
+            .get(i)
+            .is_some_and(|m| m.range(output).contains(&offset))
+        {
+            self.text.details = true;
+            if double {
+                self.change(Change::Toggle(i), w, cx);
+            } else {
+                self.text.select(i, Some(right));
+                cx.notify();
+            }
+        } else if double
+            && let Some(range) = review.word_to_mark(output, i, offset, block.bytes.clone())
+        {
+            self.text.details = true;
+            self.change(Change::Add(range, Kind::Custom), w, cx);
+        }
     }
     pub fn copy_result(&mut self, cx: &mut Context<Self>) {
         if self.busy() || self.text.revealed {
@@ -652,25 +955,96 @@ impl Studio {
             },
         )
     }
-    pub fn set_input(&mut self, value: &str, w: &mut Window, cx: &mut Context<Self>) {
-        if value.len() > MAX_BYTES {
-            self.fail("输入超过 1 MiB，请分段处理", cx);
+    pub fn set_input(&mut self, value: SharedString, w: &mut Window, cx: &mut Context<Self>) {
+        if let Err(message) = self.prefs.text_limit.check(value.len()) {
+            self.fail(message, cx);
             return;
         }
         let revision = self.text.revision.wrapping_add(1);
         self.text = Desk::new(value, w, cx);
         self.text.revision = revision;
+        self.material_name = None;
         self.notice = None;
-        self.text.editor.update(cx, |e, cx| e.focus(w, cx));
+        if self.page == Page::Text {
+            self.text.editor.update(cx, |e, cx| e.focus(w, cx));
+        }
+        self.schedule_text(true, w.window_handle(), cx);
         cx.notify()
+    }
+    fn format_input(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(format) = self.text.file_format else {
+            return;
+        };
+        if self.busy() {
+            return;
+        }
+        let revision = self.text.revision;
+        let run = move |s: &mut Self, w: &mut Window, cx: &mut Context<Self>| {
+            if s.text.revision == revision {
+                s.run_text_format(format, w, cx);
+            }
+        };
+        if self.text.review.is_some() {
+            self.prompt(
+                "格式化当前原文？",
+                "如果正文有变化，需要重新脱敏。当前标记和还原映射会清除。",
+                "格式化",
+                w,
+                cx,
+                run,
+            );
+        } else {
+            run(self, w, cx);
+        }
+    }
+    fn run_text_format(&mut self, format: TextFormat, w: &mut Window, cx: &mut Context<Self>) {
+        let input = self.text.editor.read(cx).text().clone();
+        let limit = self.prefs.text_limit;
+        if let Err(message) = limit.check(input.len()) {
+            self.fail(message, cx);
+            return;
+        }
+        let revision = self.text.revision;
+        self.task(
+            "正在格式化原文",
+            w,
+            cx,
+            move |_, _, job| {
+                job.check()?;
+                let formatted = format.format(&input.to_string())?;
+                job.check()?;
+                if let Some(value) = &formatted {
+                    limit.check(value.len())?;
+                }
+                Ok(formatted)
+            },
+            move |s, result, w, cx| {
+                if s.text.revision != revision {
+                    return;
+                }
+                match result {
+                    Ok(Some(value)) => {
+                        let focus = s.page == Page::Text;
+                        s.text.editor.update(cx, |editor, cx| {
+                            let end = editor.text().offset_to_offset_utf16(editor.text().len());
+                            editor.replace_text_in_range(Some(0..end), &value, w, cx);
+                            if focus {
+                                editor.focus(w, cx);
+                            }
+                        });
+                    }
+                    Ok(None) => s.say("原文已经格式化", cx),
+                    Err(message) => s.fail(message, cx),
+                }
+            },
+        );
     }
     fn use_example(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
         let run = |s: &mut Self, w: &mut Window, cx: &mut Context<Self>| {
-            s.set_input(EXAMPLE, w, cx);
-            s.recognize(w, cx)
+            s.set_input(EXAMPLE.into(), w, cx);
         };
         if self.text.editor.read(cx).text().len() == 0 {
             run(self, w, cx)
@@ -691,44 +1065,26 @@ impl Studio {
     pub fn text_tools(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let busy = self.busy();
         let empty = self.text.editor.read(cx).text().len() == 0;
-        let ready = self.text.review.is_some();
         let example = tool(p, cx, "example", "note", "载入示例")
             .disabled(busy)
             .on_click(cx.listener(|s, _, w, cx| s.use_example(w, cx)));
-        let run = primary(
-            p,
-            cx,
-            "run",
-            "scan",
-            if ready {
-                "重新识别"
-            } else {
-                "开始脱敏"
-            },
-        )
-        .disabled(empty || busy)
-        .tooltip("识别并生成脱敏结果  ⌘↩")
-        .on_click(cx.listener(|s, _, w, cx| s.recognize(w, cx)));
         row()
             .gap(px(6.))
             .child(self.control(example))
             .child(
                 tool(p, cx, "clear", "clear", "")
-                    .disabled(busy || empty)
-                    .tooltip("清空文本和还原映射")
-                    .on_click(cx.listener(|s, _, w, cx| {
-                        s.prompt(
-                            "清空文本？",
-                            "原文、结果和本次还原映射都会被清除。",
-                            "清空",
-                            w,
-                            cx,
-                            |s, w, cx| s.set_input("", w, cx),
-                        )
-                    })),
+                    .disabled(busy || self.import_dialog || self.material_label(cx).is_none())
+                    .tooltip("清除当前材料")
+                    .on_click(cx.listener(|s, _, w, cx| s.clear_material(w, cx))),
             )
-            .child(div().h(px(18.)).w(px(1.)).bg(p.line).mx(px(6.)))
-            .child(self.control(run))
+            .when(self.text.file_format.is_some(), |row| {
+                row.child(
+                    tool(p, cx, "format-text", "text", "格式化")
+                        .disabled(busy || empty)
+                        .tooltip("格式化原文，可用 ⌘Z 撤销")
+                        .on_click(cx.listener(|s, _, w, cx| s.format_input(w, cx))),
+                )
+            })
     }
 
     fn highlighter(
@@ -742,36 +1098,21 @@ impl Studio {
             return div().into_any_element();
         };
         let output = right && !self.text.revealed;
-        let parts = if output { &review.right } else { &review.left };
+        let parts = review.blocks(output);
         let Some(part) = parts.get(ix) else {
             return div().into_any_element();
         };
-        let text = if output {
-            review.session.output().unwrap_or("")
-        } else {
-            review.session.original()
-        };
-        let visible = text[part.clone()].trim_end_matches(['\r', '\n']);
-        let end = part.start + visible.len();
-        let mut spans = Vec::new();
+        let visible = review.body(output)[part.bytes.clone()].trim_end_matches(['\r', '\n']);
+        let end = part.bytes.start + visible.len();
         let mut paints = Vec::new();
-        let mut rows = Vec::new();
-        let region = |m: &Mark| {
-            if output {
-                m.output.clone()
-            } else {
-                m.decision.range.clone()
-            }
-        };
-        let start = review
-            .marks
-            .partition_point(|m| region(m).end <= part.start);
+        let start = review.mark_index(output, part.bytes.start);
         for (i, m) in review.marks.iter().enumerate().skip(start) {
-            let r = region(m);
+            let r = m.range(output);
             if r.start >= end {
                 break;
             }
-            let interval = r.start.max(part.start) - part.start..r.end.min(end) - part.start;
+            let start = part.bytes.start;
+            let interval = r.start.max(start) - start..r.end.min(end) - start;
             if interval.is_empty() {
                 continue;
             }
@@ -794,7 +1135,7 @@ impl Studio {
                 (gpui::rgb(0x315785).into(), gpui::rgb(0xe6effc).into())
             };
             paints.push((
-                interval.clone(),
+                interval,
                 HighlightStyle {
                     color: Some(fg),
                     background_color: Some(bg),
@@ -802,36 +1143,58 @@ impl Studio {
                     ..Default::default()
                 },
             ));
-            rows.push(i);
-            spans.push(interval);
         }
         let text = StyledText::new(visible.to_string()).with_highlights(paints);
-        let node = InteractiveText::new(
-            (
+        let layout = text.layout().clone();
+        let revision = self.text.revision;
+        let revealed = self.text.revealed;
+        let body = div()
+            .id((
                 if right {
                     "output-block"
                 } else {
                     "source-block"
                 },
                 ix,
-            ),
-            text,
-        )
-        .on_click(
-            spans,
-            cx.processor(move |s, index: usize, _, cx| {
-                if let Some(&i) = rows.get(index) {
-                    s.text.details = true;
-                    s.text.select(i);
-                    cx.notify()
+            ))
+            .flex_1()
+            .min_w_0()
+            .px(px(14.))
+            .child(text)
+            .on_click(cx.listener(move |s, e: &ClickEvent, w, cx| {
+                if s.text.revision == revision
+                    && s.text.revealed == revealed
+                    && e.standard_click()
+                    && let Some(position) = e.mouse_position()
+                    && let Ok(local) = layout.index_for_position(position)
+                {
+                    s.click_preview(right, ix, local, e.click_count() == 2, w, cx);
                 }
-            }),
-        );
-        div()
+            }));
+        let digits = parts.last().map_or(1, |b| b.line.ilog10() + 1);
+        let line = if ix == 0 || parts[ix - 1].line != part.line {
+            part.line.to_string()
+        } else {
+            String::new()
+        };
+        let gutter = div()
+            .flex_shrink_0()
+            .w(px(18. + 7. * digits as f32))
+            .px(px(7.))
+            .text_right()
+            .text_size(px(11.))
+            .text_color(p.muted)
+            .bg(p.shell)
+            .child(line);
+        let row = div()
+            .flex()
             .w_full()
-            .min_h(px(if self.prefs.large_text { 31. } else { 27. }))
-            .child(node)
-            .into_any_element()
+            .min_h(px(if self.prefs.large_text { 31. } else { 27. }));
+        if right {
+            row.child(gutter).child(body).into_any_element()
+        } else {
+            row.child(body).child(gutter).into_any_element()
+        }
     }
 
     fn preview_list(&self, right: bool, p: Palette, cx: &mut Context<Self>) -> Div {
@@ -840,6 +1203,17 @@ impl Studio {
         } else {
             self.text.original.clone()
         };
+        let studio = cx.weak_entity();
+        state.set_scroll_handler(move |_, w, cx| {
+            let studio = studio.clone();
+            // GPUI still owns the list's mutable scroll state during this callback.
+            w.defer(cx, move |_, cx| {
+                let _ = studio.update(cx, |s, cx| {
+                    s.text.sync_preview(right);
+                    cx.notify();
+                });
+            });
+        });
         let list = list(
             state,
             cx.processor(move |s, i, _, cx| s.highlighter(right, i, p, cx)),
@@ -847,7 +1221,6 @@ impl Studio {
         .size_full();
         div()
             .size_full()
-            .px(px(20.))
             .py(px(14.))
             .text_size(px(if self.prefs.large_text { 17. } else { 15. }))
             .line_height(px(if self.prefs.large_text { 31. } else { 27. }))
@@ -855,23 +1228,21 @@ impl Studio {
     }
 
     fn original_panel(&self, p: Palette, cx: &mut Context<Self>) -> Div {
-        let chars = self.text.editor.read(cx).text().len_chars();
-        let paste = tool(p, cx, "paste", "paste", "粘贴")
-            .disabled(self.busy())
-            .on_click(cx.listener(|s, _, w, cx| {
-                if let Some(value) = s.board.read() {
-                    s.set_input(&value, w, cx)
-                } else {
-                    s.fail("剪贴板中没有文本", cx)
-                }
-            }));
+        let input = self.text.editor.read(cx).text();
+        let chars = input.len_chars();
+        let lines = input.len_lines(LineType::LF);
+        let heading = if self.material_label(cx).is_some() {
+            "原始文本"
+        } else {
+            "原始内容"
+        };
         let edit = tool(
             p,
             cx,
             "edit",
             "edit",
             if self.text.editing {
-                "返回复核"
+                "查看复核"
             } else {
                 "编辑原文"
             },
@@ -882,12 +1253,13 @@ impl Studio {
             .bar()
             .px(px(18.))
             .h(px(48.))
-            .child(p.heading("note", "原始文本"))
+            .child(p.heading("note", heading))
             .child(
                 row()
                     .gap(px(6.))
-                    .when(chars != 0, |v| v.child(label(p, format!("{chars} 字"))))
-                    .when(chars == 0, |v| v.child(self.control(paste)))
+                    .when(chars != 0, |v| {
+                        v.child(label(p, format!("{lines} 行 · {chars} 字")))
+                    })
                     .when(self.text.review.is_some(), |v| v.child(self.control(edit))),
             );
         let content = if self.text.editing {
@@ -925,7 +1297,7 @@ impl Studio {
                         if self.text.review.as_ref().is_some_and(|r| r.pending > 0) {
                             "蓝色已标记，黄色待复核"
                         } else {
-                            "点击高亮定位，编辑原文可手动标记"
+                            "双击可排除、恢复或补标"
                         },
                     )),
             );
@@ -1021,7 +1393,7 @@ impl Studio {
                         .child(if self.text.running {
                             "正在本机处理…"
                         } else {
-                            "等待识别"
+                            "等待自动识别"
                         }),
                 )
                 .child(label(
@@ -1029,7 +1401,7 @@ impl Studio {
                     if self.text.running {
                         "完成后可逐项复核"
                     } else {
-                        "脱敏后的文本将在这里显示"
+                        "输入、粘贴或导入后自动识别"
                     },
                 ))
         };
@@ -1039,6 +1411,12 @@ impl Studio {
             .as_ref()
             .is_some_and(|r| !r.session.decisions().is_empty())
             && !self.busy();
+        let lines = self
+            .text
+            .review
+            .as_ref()
+            .and_then(|r| r.blocks(!self.text.revealed).last())
+            .map_or(0, |block| block.line);
         let restore = tool(
             p,
             cx,
@@ -1074,6 +1452,7 @@ impl Studio {
                     .border_t_1()
                     .border_color(p.line)
                     .child(self.control(restore))
+                    .when(lines != 0, |v| v.child(label(p, format!("{lines} 行"))))
                     .child(div().flex_1())
                     .child(self.control(copy))
                     .child(export),
@@ -1090,7 +1469,7 @@ impl Studio {
             summary.push_str(&format!("  ·  待复核 {} 处", r.pending))
         }
         if total > count + r.pending {
-            summary.push_str(&format!("  ·  排除 {} 处", total - count - r.pending))
+            summary.push_str(&format!("  ·  已排除 {} 处", total - count - r.pending))
         }
         let anchor = self
             .text
@@ -1119,76 +1498,73 @@ impl Studio {
                             cx.stop_propagation();
                             s.text.details = true;
                             s.text.editing = false;
-                            s.text.select(index);
+                            s.text.select(index, None);
                             cx.notify()
                         }),
                     )),
                 )
             })
             .child(div().flex_1())
-            .child(label(p, "位置按原文 UTF-8 字节计"))
+            .child(label(p, "位置按原文行内字符计"))
             .on_click(cx.listener(|s, _, _, cx| {
                 s.text.details = !s.text.details;
                 cx.notify()
             }));
-        let mut area = div()
-            .flex_shrink_0()
+        let area = div()
+            .flex()
+            .flex_col()
             .bg(p.paper)
-            .border_t_1()
-            .border_color(p.line)
-            .child(header);
-        if self.text.details && total > 0 {
-            let rows = uniform_list(
-                "matches",
-                total,
-                cx.processor(move |s, r: Range<usize>, _, cx| {
-                    r.map(|i| s.hit_row(i, p, cx)).collect::<Vec<_>>()
-                }),
-            )
-            .track_scroll(self.text.hits.clone())
-            .w_full()
-            .h(px((total.min(4) * 36) as f32));
-            area = area.child(rows).pb(px(8.));
+            .child(header.flex_shrink_0());
+        if !self.text.details || total == 0 {
+            return area.flex_shrink_0().border_t_1().border_color(p.line);
         }
-        area
+        let headings = [
+            "序号",
+            "敏感类型",
+            "识别来源",
+            "原文行号",
+            "行内位置",
+            "状态",
+            "操作",
+        ];
+        let columns = hit_table_row(headings.map(|name| label(p, name).into_any_element()))
+            .h(px(32.))
+            .flex_shrink_0()
+            .bg(p.shell)
+            .border_b_1()
+            .border_color(p.line);
+        let rows = uniform_list(
+            "matches",
+            total,
+            cx.processor(move |s, r: Range<usize>, _, cx| {
+                r.map(|i| s.hit_row(i, p, cx)).collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(self.text.hits.clone())
+        .size_full();
+        area.size_full()
+            .child(columns)
+            .child(div().flex_1().min_h_0().child(rows))
     }
 
-    fn hit_row(&self, i: usize, p: Palette, cx: &mut Context<Self>) -> Div {
-        let Some(mark) = self.text.review.as_ref().and_then(|r| r.marks.get(i)) else {
-            return div().h(px(36.));
+    fn hit_row(&self, i: usize, p: Palette, cx: &mut Context<Self>) -> AnyElement {
+        let Some(review) = self.text.review.as_ref() else {
+            return div().h(px(36.)).into_any_element();
+        };
+        let Some(mark) = review.marks.get(i) else {
+            return div().h(px(36.)).into_any_element();
         };
         let d = &mark.decision;
         let active = mark.active;
         let selected = self.text.selected == Some(i);
-        let line = row()
-            .id(("hit-line", i))
-            .h(px(36.))
-            .pl(px(19.))
-            .gap(px(16.))
-            .flex_1()
-            .cursor_pointer()
-            .child(label(p, format!("{:02}", i + 1)).w(px(23.)))
-            .child(div().w(px(112.)).child(p.badge(d.kind)))
-            .child(label(p, mark.source.clone()).w(px(149.)).truncate())
-            .child(label(p, format!("{} – {}", d.range.start, d.range.end)).flex_1())
-            .child(
-                label(
-                    p,
-                    if active {
-                        "已标记"
-                    } else if mark.suggested {
-                        "待复核"
-                    } else {
-                        "已排除"
-                    },
-                )
-                .w(px(63.))
-                .text_color(if active { p.accent } else { p.muted }),
-            )
-            .on_click(cx.listener(move |s, _, _, cx| {
-                s.text.select(i);
-                cx.notify()
-            }));
+        let (lines, columns) = hit_position(&review.original_text, &d.range);
+        let status = if active {
+            "已标记"
+        } else if mark.suggested {
+            "待复核"
+        } else {
+            "已排除"
+        };
         let toggle = tool(
             p,
             cx,
@@ -1203,15 +1579,33 @@ impl Studio {
             },
         )
         .disabled(self.busy())
-        .on_click(cx.listener(move |s, _, w, cx| s.change(Change::Toggle(i), w, cx)));
-        row()
-            .h(px(36.))
-            .w_full()
-            .pr(px(12.))
-            .when(selected, |v| v.bg(p.soft))
-            .when(!selected, |v| v.hover(|v| v.bg(p.shell)))
-            .child(line)
-            .child(self.control(toggle))
+        .on_click(cx.listener(move |s, _, w, cx| {
+            cx.stop_propagation();
+            s.change(Change::Toggle(i), w, cx);
+        }));
+        hit_table_row([
+            label(p, (i + 1).to_string()).into_any_element(),
+            p.badge(d.kind).into_any_element(),
+            label(p, mark.source.clone()).truncate().into_any_element(),
+            label(p, lines).truncate().into_any_element(),
+            label(p, columns).truncate().into_any_element(),
+            label(p, status)
+                .text_color(if active { p.accent } else { p.muted })
+                .into_any_element(),
+            self.control(toggle).into_any_element(),
+        ])
+        .id(("hit-line", i))
+        .h(px(36.))
+        .border_b_1()
+        .border_color(p.line)
+        .cursor_pointer()
+        .when(selected, |v| v.bg(p.soft))
+        .when(!selected, |v| v.hover(|v| v.bg(p.shell)))
+        .on_click(cx.listener(move |s, _, _, cx| {
+            s.text.select(i, None);
+            cx.notify()
+        }))
+        .into_any_element()
     }
     pub fn text_body(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let editor = h_resizable("text-split")
@@ -1225,12 +1619,34 @@ impl Studio {
                     .size_range(px(338.)..px(2400.))
                     .child(self.result_panel(p, cx)),
             );
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(p.paper)
-            .child(div().flex_1().min_h_0().child(editor))
-            .child(self.hits(p, cx))
+        let panel = div().size_full().flex().flex_col().bg(p.paper);
+        let total = self
+            .text
+            .review
+            .as_ref()
+            .map_or(0, |review| review.marks.len());
+        let hits = self.hits(p, cx);
+        if self.text.details && total != 0 {
+            let initial_height = px(75. + 36. * total.min(4) as f32);
+            panel.child(
+                v_resizable("text-review-split")
+                    .with_state(&self.text_details_split)
+                    .child(
+                        resizable_panel()
+                            .size_range(px(160.)..Pixels::MAX)
+                            .child(editor),
+                    )
+                    .child(
+                        resizable_panel()
+                            .size(initial_height)
+                            .size_range(px(112.)..Pixels::MAX)
+                            .child(hits),
+                    ),
+            )
+        } else {
+            panel
+                .child(div().flex_1().min_h_0().child(editor))
+                .child(hits)
+        }
     }
 }

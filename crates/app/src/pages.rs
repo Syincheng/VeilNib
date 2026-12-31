@@ -58,17 +58,13 @@ impl Studio {
     pub fn pdf_tools(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let busy = self.busy();
         let present = self.pdf.source.is_some();
-        let open = tool(p, cx, "pdf-open", "folder", "打开 PDF")
-            .disabled(busy)
-            .tooltip("打开 PDF  ⌘O")
-            .on_click(cx.listener(|s, _, w, cx| s.choose_file(w, cx)));
         let retry = tool(p, cx, "pdf-retry", "reset", "重新识别")
             .disabled(busy || !present)
             .on_click(cx.listener(|s, _, w, cx| s.retry_pdf(w, cx)));
         let save = primary(p, cx, "save-pdf", "export", "导出副本")
             .disabled(busy || !self.pdf.ready())
             .on_click(cx.listener(|s, _, w, cx| s.save_pdf(w, cx)));
-        row().gap(px(5.)).child(open).when(present, |el| {
+        row().gap(px(5.)).when(present, |el| {
             el.child(self.control(retry)).child(self.control(save))
         })
     }

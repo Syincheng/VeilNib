@@ -40,4 +40,9 @@ impl Board {
             .stringForType(unsafe { NSPasteboardTypeString })
             .map(|s| s.to_string())
     }
+    pub fn has_text(&self) -> bool {
+        self.current()
+            .types()
+            .is_some_and(|types| types.containsObject(unsafe { NSPasteboardTypeString }))
+    }
 }

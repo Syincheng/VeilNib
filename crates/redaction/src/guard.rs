@@ -1,8 +1,8 @@
-use crate::windows;
 use crate::{
-    DetectionSource, EngineError, LocationIssue, MAX_BYTES, MAX_TOKENS, ModelStats, Observer,
-    Progress, SensitiveKind, SensitiveSpan as Span,
+    DetectionSource, EngineError, LocationIssue, MAX_TOKENS, ModelStats, Observer, Progress,
+    SensitiveKind, SensitiveSpan as Span,
 };
+use crate::{model::ModelDetection, windows};
 
 use anyhow::{Context, Result, bail, ensure};
 use ort::{ep, session::Session, value::Tensor};
@@ -27,12 +27,6 @@ struct Manifest {
     window: usize,
     overlap: usize,
     min_score: f32,
-}
-
-pub(super) struct Detection {
-    pub spans: Vec<Span>,
-    pub stats: ModelStats,
-    pub below: Vec<Span>,
 }
 
 /// ORT rc.15 permits one environment over a process lifetime, even after its
@@ -159,10 +153,9 @@ impl Guard {
         matches!(self.session, Backend::Apple(_))
     }
 
-    // Only one execution session owns weights. Re-select after tokenization,
-    // not by bytes, and keep the same backend throughout a document.
-    fn select(&mut self, tokens: usize) -> Result<()> {
-        let native = tokens > self.content_width();
+    // Sections of a large document share the long-text backend, even if
+    // individual sections contain few tokens.
+    fn select(&mut self, native: bool) -> Result<()> {
         let Some(settings) = &self.automatic else {
             return Ok(());
         };
@@ -224,12 +217,13 @@ impl Guard {
         self.conf.window - 2
     }
 
-    pub(super) fn document(
+    pub(super) fn segment(
         &mut self,
         text: &str,
+        sectioned: bool,
         observe: &mut Observer<'_>,
-    ) -> crate::Result<Detection> {
-        self.run(text, observe).map_err(|e| {
+    ) -> crate::Result<ModelDetection> {
+        self.run(text, sectioned, observe).map_err(|e| {
             e.downcast::<EngineError>()
                 .unwrap_or(EngineError::Inference)
         })
@@ -289,8 +283,12 @@ impl Guard {
         scores
     }
 
-    fn run(&mut self, text: &str, observe: &mut Observer<'_>) -> Result<Detection> {
-        ensure!(text.len() <= MAX_BYTES, EngineError::TextLimit);
+    fn run(
+        &mut self,
+        text: &str,
+        sectioned: bool,
+        observe: &mut Observer<'_>,
+    ) -> Result<ModelDetection> {
         ensure!(observe(Progress::Tokenizing), EngineError::Cancelled);
         let enc = self
             .tok
@@ -314,7 +312,7 @@ impl Guard {
             .map(|(i, &(a, b))| issue(i, a, b))
             .collect();
         ensure!(invalid.is_empty(), EngineError::Unlocated(invalid));
-        self.select(ids.len())?;
+        self.select(sectioned || ids.len() > self.content_width())?;
         let mut stats = ModelStats {
             tokens: ids.len(),
             native_core_ml: self.native_active(),
@@ -425,7 +423,7 @@ impl Guard {
             .into_iter()
             .partition(|s| s.confidence.is_some_and(|p| p >= self.conf.min_score));
         stats.below_threshold = below.len();
-        Ok(Detection {
+        Ok(ModelDetection {
             spans,
             below,
             stats,

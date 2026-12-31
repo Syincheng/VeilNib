@@ -3,16 +3,36 @@ use crate::{
     style::{Palette, row},
     *,
 };
-use gpui::{Div, ElementId, FontWeight, Render, div, px, rgb};
+use gpui::{Div, ElementId, ExternalPaths, FontWeight, MouseButton, Render, div, px, rgb};
 use gpui_component::{
     Disableable, Icon, TitleBar,
     button::{Button, ButtonCustomVariant, ButtonVariants},
+    tooltip::Tooltip,
 };
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSApplication, NSEventType};
 
 // Leave equal space on both sides of the system's three window controls.
 pub(super) const WINDOW_BUTTON_INSET: f32 = 18.;
 const COMPACT_WIDTH: f32 = 2. * WINDOW_BUTTON_INSET + 60.;
 const STATUS_HEIGHT: f32 = 39.;
+const WORKBENCH_TITLE: &str = "脱敏工作台";
+
+fn drag_titlebar(window: &Window) {
+    if window.is_fullscreen() || window.default_prevented() {
+        return;
+    }
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return;
+    };
+    if let Some(event) = NSApplication::sharedApplication(main_thread).currentEvent()
+        && event.r#type() == NSEventType::LeftMouseDown
+        && let Some(native_window) = event.window(main_thread)
+    {
+        // GPUI's start_window_move has no macOS implementation in this version.
+        native_window.performWindowDragWithEvent(&event);
+    }
+}
 
 pub fn tool(
     p: Palette,
@@ -89,9 +109,18 @@ impl Studio {
         div().flex().flex_shrink_0().child(node)
     }
     fn nav_row(&self, page: Page, p: Palette, cx: &mut Context<Self>) -> Div {
-        let active = self.page == page;
+        let workbench = page == Page::Text;
+        let active = if workbench {
+            self.page.is_workbench()
+        } else {
+            self.page == page
+        };
         let compact = self.prefs.compact_sidebar;
-        let (title, icon) = page.info();
+        let (title, icon) = if workbench {
+            (WORKBENCH_TITLE, "shield")
+        } else {
+            page.info()
+        };
         let selected = if p.dark { rgb(0x314b47) } else { rgb(0xdcebe7) };
         self.control(
             row()
@@ -110,7 +139,10 @@ impl Studio {
                 .when(!active, |el| el.hover(|v| v.bg(p.track.opacity(0.6))))
                 .child(glyph(icon, 18., if active { p.accent } else { p.muted }))
                 .when(!compact, |el| el.child(title))
-                .on_click(cx.listener(move |s, _, w, cx| s.go(page, w, cx))),
+                .tooltip(move |w, cx| Tooltip::new(title).build(w, cx))
+                .on_click(cx.listener(move |s, _, w, cx| {
+                    s.go(if workbench { s.material } else { page }, w, cx)
+                })),
         )
     }
     fn rail_width(&self) -> f32 {
@@ -173,18 +205,22 @@ impl Studio {
                 .child(heading("工作区"))
             })
             .child(self.nav_row(Page::Text, p, cx))
-            .child(self.nav_row(Page::Image, p, cx))
-            .child(self.nav_row(Page::Pdf, p, cx))
+            .child(self.nav_row(Page::History, p, cx))
             .child(div().h(px(18.)))
             .when(!compact, |el| el.child(heading("偏好设置")))
             .child(self.nav_row(Page::Models, p, cx))
             .child(self.nav_row(Page::Rules, p, cx))
             .child(self.nav_row(Page::Preferences, p, cx));
+        let toggle = tool(p, cx, "sidebar-toggle", "sidebar", "")
+            .tooltip(if compact {
+                "展开侧边栏  ⌃⌘S"
+            } else {
+                "收起侧边栏  ⌃⌘S"
+            })
+            .on_click(cx.listener(|s, _, _, cx| s.toggle_sidebar(cx)));
         let footer = row()
             .flex_shrink_0()
             .h(px(STATUS_HEIGHT))
-            .border_t_1()
-            .border_color(p.line)
             .when(compact, |el| el.justify_center())
             .when(!compact, |el| el.gap(px(8.)).px(px(23.)))
             .child(glyph("lock", 16., p.accent))
@@ -195,21 +231,32 @@ impl Studio {
             .flex_shrink_0()
             .flex()
             .flex_col()
-            .border_r_1()
-            .border_color(p.line)
             .bg(p.shell)
             .child(navigation)
+            .child(
+                row()
+                    .h(px(34.))
+                    .flex_shrink_0()
+                    .when(compact, |el| el.justify_center())
+                    .when(!compact, |el| el.px(px(14.)))
+                    .child(toggle),
+            )
             .child(footer)
     }
     fn toolbar(&self, p: Palette, cx: &mut Context<Self>) -> TitleBar {
         let compact = self.prefs.compact_sidebar;
-        let toggle = tool(p, cx, "sidebar-toggle", "sidebar", "")
-            .tooltip("切换侧边栏  ⌃⌘S")
-            .on_click(cx.listener(|s, _, _, cx| s.toggle_sidebar(cx)));
+        let workbench = self.page.is_workbench();
+        let material = self.material_label(cx);
+        let title = if workbench {
+            WORKBENCH_TITLE
+        } else {
+            self.page.info().0
+        };
         let actions = match self.page {
             Page::Pdf => self.pdf_tools(p, cx),
             Page::Image => self.art_tools(p, cx),
             Page::Text => self.text_tools(p, cx),
+            Page::History => self.history_tools(p, cx),
             Page::Rules => row()
                 .gap(px(6.))
                 .child(
@@ -233,42 +280,74 @@ impl Studio {
                     .on_click(cx.listener(|s, _, w, cx| s.clear(w, cx))),
             ),
         };
+        let mut tools = row().flex_shrink_0().gap(px(6.));
+        if workbench {
+            let disabled = self.busy() || self.import_dialog;
+            tools = tools
+                .when(self.page != Page::Text, |el| {
+                    el.child(
+                        tool(p, cx, "workbench-clear", "clear", "")
+                            .tooltip("清除当前材料")
+                            .disabled(disabled)
+                            .on_click(cx.listener(|s, _, w, cx| s.clear_material(w, cx))),
+                    )
+                })
+                .child(
+                    tool(p, cx, "workbench-open", "folder", "打开文件")
+                        .tooltip("打开文本、图片或 PDF  ⌘O")
+                        .disabled(disabled)
+                        .on_click(cx.listener(|s, _, w, cx| s.choose_file(w, cx))),
+                )
+                .child(
+                    tool(p, cx, "workbench-paste", "paste", "")
+                        .tooltip("粘贴文本或图片  ⌘V")
+                        .disabled(disabled)
+                        .on_click(cx.listener(|s, _, w, cx| s.paste_material(w, cx))),
+                )
+                .when(self.page != Page::Text, |el| {
+                    el.child(
+                        tool(p, cx, "workbench-text", "edit", "新建文本")
+                            .disabled(disabled)
+                            .on_click(cx.listener(|s, _, w, cx| s.new_text(w, cx))),
+                    )
+                });
+        }
         TitleBar::new()
             .h(px(55.))
             .pl_0()
-            .bg(p.paper)
-            .border_color(p.line)
-            .child(
-                row()
-                    .w(px(self.rail_width()))
-                    .flex_shrink_0()
-                    .h(px(54.))
-                    .bg(p.shell)
-                    .border_r_1()
-                    .border_color(p.line)
-                    .justify_end()
-                    .pr(px(13.))
-                    .when(!compact, |el| el.child(toggle)),
-            )
+            .bg(p.shell)
+            .border_0()
+            .child(div().w(px(self.rail_width())).flex_shrink_0().h_full())
             .child(
                 row()
                     .flex_1()
+                    .h_full()
                     .gap(px(12.))
                     .px(px(20.))
-                    .when(compact, |el| {
-                        el.pl(px(12.)).child(
-                            tool(p, cx, "expand", "sidebar", "")
-                                .tooltip("展开侧边栏")
-                                .on_click(cx.listener(|s, _, _, cx| s.toggle_sidebar(cx))),
-                        )
-                    })
+                    .bg(p.paper)
+                    .border_b_1()
+                    .border_color(p.line)
+                    .when(compact, |el| el.pl(px(12.)))
                     .child(
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_size(px(15.))
-                            .child(self.page.info().0),
+                            .flex_shrink_0()
+                            .child(title),
                     )
-                    .child(div().flex_1())
+                    .child(
+                        row()
+                            .gap(px(8.))
+                            .min_w_0()
+                            .flex_1()
+                            .when_some(material, |el, kind| {
+                                el.child(label(p, kind).flex_shrink_0())
+                                    .when_some(self.material_name.clone(), |el, name| {
+                                        el.child(label(p, name).min_w_0().truncate())
+                                    })
+                            }),
+                    )
+                    .when(workbench, |el| el.child(tools))
                     .child(actions),
             )
     }
@@ -323,9 +402,10 @@ impl Studio {
             Page::Pdf => self.pdf_status(),
             Page::Image => self.art_status(),
             Page::Text => self.text.status(&self.prefs, self.processor.mode),
+            Page::History => "本机记录处理时间、材料类型和识别数量".into(),
             Page::Rules => "词典与正则仅保留在当前会话".into(),
             Page::Models => "模型文件在本机校验，处理文档时不会下载".into(),
-            Page::Preferences => "仅保存偏好设置，不保存原文和还原映射".into(),
+            Page::Preferences => "偏好设置保存在本机".into(),
         };
         status
             .child(glyph("info", 14., p.muted))
@@ -340,6 +420,7 @@ impl Render for Studio {
         let body = match self.page {
             Page::Pdf | Page::Image => self.art_body(p, cx),
             Page::Text => self.text_body(p, cx),
+            Page::History => self.history_view(p, cx),
             Page::Models => self.model_view(p, cx),
             Page::Rules => self.rule_view(p, cx),
             Page::Preferences => self.preference_view(p, cx),
@@ -352,10 +433,9 @@ impl Render for Studio {
             .text_color(p.ink)
             .text_size(px(13.5))
             .track_focus(&self.focus)
-            .on_action(cx.listener(|s, _: &PdfPage, w, cx| s.go(Page::Pdf, w, cx)))
-            .on_action(cx.listener(|s, _: &ImagePage, w, cx| s.go(Page::Image, w, cx)))
+            .on_action(cx.listener(|s, _: &WorkbenchPage, w, cx| s.go(s.material, w, cx)))
             .on_action(cx.listener(|s, _: &OpenFile, w, cx| {
-                if matches!(s.page, Page::Image | Page::Pdf) {
+                if s.page.is_workbench() {
                     s.choose_file(w, cx)
                 }
             }))
@@ -364,9 +444,22 @@ impl Render for Studio {
                     s.confirm_page(w, cx)
                 }
             }))
+            .when(self.page.is_workbench(), |el| {
+                el.capture_action(cx.listener(|s, _: &input::Paste, w, cx| {
+                    if s.page == Page::Text
+                        && s.text.editing
+                        && !s.board.has_text()
+                        && let Some(bytes) = s.board.image()
+                    {
+                        cx.stop_propagation();
+                        s.import_clipboard_image(bytes, w, cx);
+                    }
+                }))
+                .on_action(cx.listener(|s, _: &input::Paste, w, cx| s.paste_material(w, cx)))
+            })
             .when(matches!(self.page, Page::Image | Page::Pdf), |el| {
                 el.key_context("Artwork")
-                    .on_action(cx.listener(|s, _: &input::Paste, w, cx| s.paste_image(w, cx)))
+                    .on_modifiers_changed(|_, w, _| w.refresh())
                     .on_action(
                         cx.listener(|s, _: &input::Undo, _, cx| {
                             s.edit_stage(stage::Edit::Undo, cx)
@@ -386,7 +479,6 @@ impl Render for Studio {
                 }
             }))
             .on_action(cx.listener(|s, _: &Settings, w, cx| s.go(Page::Preferences, w, cx)))
-            .on_action(cx.listener(|s, _: &TextPage, w, cx| s.go(Page::Text, w, cx)))
             .on_action(cx.listener(|s, _: &ToggleSidebar, _, cx| s.toggle_sidebar(cx)))
             .on_action(cx.listener(|s, _: &Export, w, cx| s.export(w, cx)))
             .on_action(cx.listener(|s, _: &ClearSession, w, cx| s.clear(w, cx)))
@@ -394,7 +486,16 @@ impl Render for Studio {
                 s.cancel();
                 cx.notify()
             }))
-            .child(self.toolbar(p, cx))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .on_mouse_down(MouseButton::Left, |event, window, _| {
+                        if event.click_count == 1 {
+                            drag_titlebar(window);
+                        }
+                    })
+                    .child(self.toolbar(p, cx)),
+            )
             .child(
                 row().flex_1().min_h_0().child(self.sidebar(p, cx)).child(
                     div()
@@ -403,7 +504,17 @@ impl Render for Studio {
                         .flex()
                         .flex_col()
                         .min_w_0()
-                        .child(div().flex_1().min_h_0().child(body))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_h_0()
+                                .when(self.page.is_workbench(), |el| {
+                                    el.on_drop(cx.listener(|s, files: &ExternalPaths, w, cx| {
+                                        s.accept_paths(files.paths(), w, cx)
+                                    }))
+                                })
+                                .child(body),
+                        )
                         .child(self.status(p, cx)),
                 ),
             )

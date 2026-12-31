@@ -15,13 +15,17 @@ pub const PIXELS: u64 = 24_000_000;
 pub const FILE_BYTES: u64 = 64 << 20;
 
 pub fn read(path: &Path) -> Result<Vec<u8>> {
-    use std::io::Read;
-    let mut data = Vec::new();
     use std::os::unix::fs::OpenOptionsExt;
     let input = fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
         .open(path)?;
+    read_file(input)
+}
+
+pub fn read_file(input: fs::File) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let mut data = Vec::new();
     let meta = input.metadata()?;
     ensure!(meta.is_file() && meta.len() <= FILE_BYTES, "FILE_LIMIT");
     input.take(FILE_BYTES + 1).read_to_end(&mut data)?;

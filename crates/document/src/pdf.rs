@@ -142,7 +142,10 @@ impl Reader {
 }
 impl Source {
     pub fn load(path: &Path, dpi: u32) -> Result<Self> {
-        let bytes = Zeroizing::new(raster::read(path)?);
+        Self::from_bytes(raster::read(path)?, dpi)
+    }
+    pub fn from_bytes(bytes: Vec<u8>, dpi: u32) -> Result<Self> {
+        let bytes = Zeroizing::new(bytes);
         let count = autoreleasepool(|_| Reader::parse(&bytes, dpi).map(|r| r.count))?;
         Ok(Self { bytes, count, dpi })
     }

@@ -4,6 +4,7 @@ mod filter;
 mod fusion;
 pub use filter::PrivacyFilter;
 mod guard;
+mod model;
 mod organizations;
 mod rules;
 mod session;
@@ -99,7 +100,9 @@ impl RedactionEngine for Engine {
         }
         let mut candidates = self.rules.detect(text)?;
         let (model, mut below_threshold) = if let Some(guard) = &mut self.guard {
-            let found = guard.document(text, progress)?;
+            let found = model::detect(text, progress, |part, sectioned, observe| {
+                guard.segment(part, sectioned, observe)
+            })?;
             if found.spans.len() + found.below.len() + candidates.len() > MAX_CANDIDATES {
                 return Err(EngineError::CandidateLimit);
             }

@@ -171,9 +171,9 @@ pub fn failure(e: EngineError) -> Message {
             "Core ML 校验或推理失败，未生成结果。请在「模型管理」中选择 CPU 后重试"
         }
         EngineError::RuntimeUnavailable => "运行库缺失或校验失败，请检查应用完整性",
-        EngineError::CandidateLimit | EngineError::TokenLimit | EngineError::TextLimit => {
-            "超过单次处理上限，请分段处理"
-        }
+        EngineError::CandidateLimit => "识别候选超过 65,536 个，请分段处理",
+        EngineError::TokenLimit => "模型词元过于密集，请分段处理",
+        EngineError::TextLimit => "文本超过 1 GB，请分段处理",
         EngineError::ExportExists => "同名文件已存在，请换一个文件名",
         EngineError::ExportFailed => "导出失败，请检查目标目录和剩余空间",
         EngineError::Unlocated(_) | EngineError::WindowGap => "无法确认全部位置，已停止生成结果",
@@ -266,6 +266,7 @@ impl Studio {
                 s.processor = processor;
                 s.job = None;
                 finish(s, result, window, cx);
+                s.try_auto_text(window, cx);
                 cx.notify();
             });
         })
@@ -293,7 +294,8 @@ impl Studio {
     pub fn busy(&self) -> bool {
         self.job.is_some()
     }
-    pub fn cancel(&self) {
+    pub fn cancel(&mut self) {
+        self.text.cancel_auto();
         if let Some(job) = &self.job {
             job.cancel()
         }

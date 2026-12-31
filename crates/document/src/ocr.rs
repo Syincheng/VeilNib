@@ -82,7 +82,7 @@ pub fn analyze(
     ensure!(
         sheet.size == image.dimensions()
             && sheet.lines.len() <= 16384
-            && sheet.text.len() <= privacy_redaction::MAX_BYTES,
+            && sheet.text.len() <= (1 << 20),
         "OCR_LIMIT"
     );
     let mut scan = Scan {

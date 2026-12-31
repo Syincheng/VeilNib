@@ -1,11 +1,11 @@
 use crate::{
-    Page, Studio,
+    Studio,
     models::Locations,
     runtime::{Job, Processor},
     settings::{Message, Outcome, home},
     stage::{Stage, texture},
 };
-use gpui::{Context, PathPromptOptions, Window};
+use gpui::{Context, Window};
 use privacy_document::{
     PageReview, RgbImage,
     ocr::{self, Vision},
@@ -33,12 +33,6 @@ impl Picture {
             && !self.stage.dirty()
             && !self.stage.original
     }
-}
-
-pub enum Input {
-    File(PathBuf),
-    Paste(Vec<u8>),
-    Retry(Arc<RgbImage>, u8),
 }
 
 impl Processor {
@@ -92,7 +86,7 @@ impl Processor {
         })
     }
 }
-fn input_error(e: anyhow::Error) -> Message {
+pub(super) fn input_error(e: anyhow::Error) -> Message {
     match e.to_string().as_str() {
         "FILE_LIMIT" => "文件超出 64 MiB 或无法按普通文件读取",
         "PIXEL_LIMIT" => "像素数超出 2400 万或单边超过 16384 像素",
@@ -102,62 +96,15 @@ fn input_error(e: anyhow::Error) -> Message {
     }
 }
 impl Studio {
-    pub fn choose_file(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    pub fn retry_image(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
-        let page = self.page;
-        let open = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("打开".into()),
-        });
-        cx.spawn_in(w, async move |this, cx| {
-            if let Ok(Ok(Some(files))) = open.await {
-                let _ = this.update_in(cx, |s, w, cx| {
-                    if s.page == page {
-                        s.accept_paths(&files, w, cx)
-                    }
-                });
-            }
-        })
-        .detach()
-    }
-    pub fn accept_paths(&mut self, paths: &[PathBuf], w: &mut Window, cx: &mut Context<Self>) {
-        let [path] = paths else {
-            self.fail("一次只能打开一个文件", cx);
+        let Some(source) = self.image.source.clone() else {
+            self.choose_file(w, cx);
             return;
         };
-        if self.page == Page::Pdf {
-            self.open_pdf(path.clone(), w, cx);
-            return;
-        }
-        if self.page == Page::Image {
-            self.open_picture(Input::File(path.clone()), w, cx)
-        }
-    }
-    pub fn paste_image(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() || self.page != Page::Image {
-            return;
-        }
-        if let Some(data) = self.board.image() {
-            self.open_picture(Input::Paste(data), w, cx)
-        } else {
-            self.fail("剪贴板中没有可读取的静态图片，或数据超过 64 MiB", cx)
-        }
-    }
-    pub fn retry_image(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if let Some(rgb) = &self.image.source {
-            self.open_picture(Input::Retry(rgb.clone(), self.image.orientation), w, cx)
-        } else {
-            self.choose_file(w, cx)
-        }
-    }
-    pub fn open_picture(&mut self, input: Input, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() {
-            return;
-        }
+        let orientation = self.image.orientation;
         if self
             .image
             .stage
@@ -171,50 +118,41 @@ impl Studio {
                 "继续",
                 w,
                 cx,
-                move |s, w, cx| s.read_picture(input, w, cx),
+                move |s, w, cx| s.read_picture(source, orientation, w, cx),
             )
         } else {
-            self.read_picture(input, w, cx)
+            self.read_picture(source, orientation, w, cx)
         }
     }
-    pub fn read_picture(&mut self, input: Input, w: &mut Window, cx: &mut Context<Self>) {
-        self.image.clear(w);
+    pub(super) fn read_picture(
+        &mut self,
+        source: Arc<RgbImage>,
+        orientation: u8,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.image.stage.release(w);
+        self.image.source = Some(source.clone());
+        self.image.orientation = orientation;
         self.task(
-            "正在读取图片并定位敏感区域",
+            "正在定位图片敏感区域",
             w,
             cx,
             move |processor, paths, job| {
-                let (source, orientation) = match input {
-                    Input::Retry(rgb, orientation) => (rgb, orientation),
-                    input => {
-                        let result = match input {
-                            Input::File(path) => {
-                                raster::read(&path).and_then(|data| raster::decode(&data))
-                            }
-                            Input::Paste(bytes) => raster::decode_clipboard(&bytes),
-                            Input::Retry(..) => unreachable!(),
-                        }
-                        .map_err(input_error)?;
-                        (Arc::new(result.0), result.1)
-                    }
-                };
                 let review = processor.inspect(paths, job, &source, 1);
                 job.check()?;
                 let preview = review.as_ref().ok().map(|_| texture(&source, 4096));
                 job.check()?;
-                Ok((source, orientation, review, preview))
+                Ok((review, preview))
             },
             |s, res, w, cx| match res {
-                Ok((source, orientation, review, preview)) => {
-                    s.image.source = Some(source);
-                    s.image.orientation = orientation;
-                    match (review, preview) {
-                        (Ok(p), Some(render)) => s.image.stage.set(render, p, w),
-                        (Err(error), _) => s.fail(error, cx),
-                        _ => s.fail("图片预览生成失败", cx),
-                    }
+                Ok((Ok(p), Some(render))) => {
+                    s.image.stage.set(render, p, w);
+                    let marks = s.image.stage.count();
+                    s.record_history(crate::history::Summary::Image { marks }, None, cx);
                 }
-                Err(error) => s.fail(error, cx),
+                Ok((Err(error), _)) | Err(error) => s.fail(error, cx),
+                Ok((Ok(_), None)) => s.fail("图片预览生成失败", cx),
             },
         )
     }
